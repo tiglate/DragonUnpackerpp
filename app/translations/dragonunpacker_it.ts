@@ -210,11 +210,6 @@
         <translation>HyperRipper</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="85" />
-        <source>Looks for files embedded in any file by their signatures (images, sounds, videos, archives...).</source>
-        <translation>Cerca file incorporati in qualsiasi file tramite le loro firme (immagini, suoni, video, archivi...).</translation>
-    </message>
-    <message>
         <location filename="../src/Ui/HyperRipperDialog.cpp" line="88" />
         <location filename="../src/Ui/HyperRipperDialog.cpp" line="142" />
         <source>Browse...</source>
@@ -377,11 +372,6 @@
         <translation>Annullato</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="474" />
-        <source>, saved in %1</source>
-        <translation>, salvato in %1</translation>
-    </message>
-    <message>
         <location filename="../src/Ui/HyperRipperDialog.cpp" line="478" />
         <source>, but the HRF file was not saved: %1</source>
         <translation>, ma il file HRF non è stato salvato: %1</translation>
@@ -392,9 +382,64 @@
         <translation>%1 file trovati</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="492" />
-        <source>Nothing found</source>
-        <translation>Nessun risultato</translation>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="86"/>
+        <source>Opens known archives and searches for embedded images, sounds and other assets. Format choices apply to signature matches.</source>
+        <translation>Apre gli archivi riconosciuti e cerca immagini, suoni e altre risorse incorporate. I formati selezionati si applicano alle corrispondenze delle firme.</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="72"/>
+        <source>Scan inside matches</source>
+        <translation>Cerca all’interno delle corrispondenze</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="73"/>
+        <source>Deep scan (try gzip and zlib streams)</source>
+        <translation>Scansione approfondita (prova i flussi gzip e zlib)</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="171"/>
+        <source>Automatic</source>
+        <translation>Automatico</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="454"/>
+        <source>Checking decoded content…</source>
+        <translation>Verifica del contenuto decodificato…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="472"/>
+        <source>%1 signature matches tested · %2 rejected · %3 below minimum</source>
+        <translation>%1 corrispondenze verificate · %2 scartate · %3 sotto il minimo</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="476"/>
+        <source>Archive driver opened %1</source>
+        <translation>Il driver di archivi ha aperto %1</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="480"/>
+        <source>%1 streams decoded · %2 decode failures · %3 scan limits reached</source>
+        <translation>%1 flussi decodificati · %2 errori di decodifica · %3 limiti di scansione raggiunti</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="508"/>
+        <source> · %1 byte ranges saved to %2</source>
+        <translation> · %1 intervalli di byte salvati in %2</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="512"/>
+        <source> · HRF requires byte ranges in the original file</source>
+        <translation> · HRF richiede intervalli di byte nel file originale</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="531"/>
+        <source>No supported signatures found</source>
+        <translation>Nessuna firma supportata trovata</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="531"/>
+        <source>No assets passed validation</source>
+        <translation>Nessuna risorsa ha superato la convalida</translation>
     </message>
 </context>
 <context>

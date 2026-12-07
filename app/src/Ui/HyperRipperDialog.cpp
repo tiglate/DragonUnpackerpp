@@ -66,10 +66,11 @@ auto FormatDuration(std::int64_t seconds) -> QString
 }
 } // namespace
 
-HyperRipperDialog::HyperRipperDialog(const QString &initialFile, Core::AppSettings *settings, QWidget *parent)
-    : QDialog(parent), _settings(settings), _signatures(Core::HyperRipper::Signatures()), _file(new QLineEdit(initialFile, this)), _types(new QListWidget(this)),
+HyperRipperDialog::HyperRipperDialog(const QString &initialFile, Core::AppSettings *settings, QWidget *parent, const Dudi7::Driver *driver)
+    : QDialog(parent), _settings(settings), _driver(driver), _signatures(Core::HyperRipper::Signatures()), _file(new QLineEdit(initialFile, this)), _types(new QListWidget(this)),
       _excludeNoisy(new QCheckBox(tr("Leave out the formats that give many false positives"), this)), _configure(new QPushButton(tr("MP3 / AAC options..."), this)),
-      _minSize(new QSpinBox(this)), _bufferKiB(new QSpinBox(this)), _autoStart(new QCheckBox(tr("Start the scan as soon as this window opens on a file"), this)),
+      _minSize(new QSpinBox(this)), _bufferKiB(new QSpinBox(this)), _scanInside(new QCheckBox(tr("Scan inside matches"), this)),
+      _deepScan(new QCheckBox(tr("Deep scan (try gzip and zlib streams)"), this)), _autoStart(new QCheckBox(tr("Start the scan as soon as this window opens on a file"), this)),
       _openWhenDone(new QCheckBox(tr("Open the files found as soon as the scan ends"), this)),
       _template(new QLineEdit(Core::NamingOptions::DEFAULT_RIP_TEMPLATE, this)), _customNames(new QCheckBox(tr("Name the files with this template:"), this)),
       _makeDirs(new QCheckBox(tr("Put the files in the folders Audio, Video, Image and Unknown"), this)),
@@ -82,7 +83,9 @@ HyperRipperDialog::HyperRipperDialog(const QString &initialFile, Core::AppSettin
     setWindowTitle(tr("HyperRipper"));
     resize(620, 640);
     auto *layout = new QVBoxLayout(this);
-    layout->addWidget(new QLabel(tr("Looks for files embedded in any file by their signatures (images, sounds, videos, archives...)."), this));
+    auto *description = new QLabel(tr("Opens known archives and searches for embedded images, sounds and other assets. Format choices apply to signature matches."), this);
+    description->setWordWrap(true);
+    layout->addWidget(description);
 
     auto *fileRow = new QHBoxLayout;
     auto *browse = new QPushButton(tr("Browse..."), this);
@@ -164,8 +167,8 @@ HyperRipperDialog::HyperRipperDialog(const QString &initialFile, Core::AppSettin
     // scan options
     auto *scan = new QWidget(this);
     auto *scanLayout = new QFormLayout(scan);
-    _minSize->setRange(1, 1 << 30);
-    _minSize->setValue(64);
+    _minSize->setRange(0, 1 << 30);
+    _minSize->setSpecialValueText(tr("Automatic"));
     _minSize->setSuffix(tr(" bytes"));
     scanLayout->addRow(tr("Ignore finds smaller than"), _minSize);
     _bufferKiB->setRange(4, 262144);
@@ -173,6 +176,8 @@ HyperRipperDialog::HyperRipperDialog(const QString &initialFile, Core::AppSettin
     _bufferKiB->setSuffix(tr(" KiB"));
     _bufferKiB->setToolTip(tr("What is read from the file at once: only the speed changes, not the finds"));
     scanLayout->addRow(tr("Read buffer"), _bufferKiB);
+    scanLayout->addRow(_scanInside);
+    scanLayout->addRow(_deepScan);
     scanLayout->addRow(_autoStart);
     scanLayout->addRow(_openWhenDone);
     tabs->addTab(scan, tr("Options"));
@@ -181,6 +186,10 @@ HyperRipperDialog::HyperRipperDialog(const QString &initialFile, Core::AppSettin
     layout->addWidget(_progress);
     layout->addWidget(_status);
     layout->addWidget(_stats);
+    _stats->setWordWrap(true);
+    _status->setWordWrap(true);
+    _stats->setTextFormat(Qt::PlainText);
+    _status->setTextFormat(Qt::PlainText);
     _hexDump->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
     layout->addWidget(_hexDump);
 
@@ -347,7 +356,10 @@ void HyperRipperDialog::SaveHrf(const std::vector<Core::RippedFile> &files, cons
     }
     for (std::size_t i = 0; i < files.size(); ++i)
     {
-        hrf.Entries.push_back({names[i], files[i].Offset, files[i].Size});
+        if (!files[i].Archive && !files[i].Decoded)
+        {
+            hrf.Entries.push_back({names[i], files[i].Offset, files[i].Size});
+        }
     }
     Core::WriteHrf(_hrfFile->text().toStdString(), hrf);
 }
@@ -377,6 +389,8 @@ auto HyperRipperDialog::GetOptions() const -> Core::HyperRipper::Options
         }
     }
     options.MinSize = _minSize->value();
+    options.SkipInsideFound = !_scanInside->isChecked();
+    options.DeepScan = _deepScan->isChecked();
     options.BlockSize = static_cast<std::size_t>(_bufferKiB->value()) * 1024;
     options.Mpeg = _mpeg;
     return options;
@@ -399,7 +413,7 @@ void HyperRipperDialog::StartOrCancel()
     _result.reset();
     _open->setEnabled(false);
     _startedAt = std::chrono::steady_clock::now();
-    _job = std::make_unique<Core::HyperRipperJob>(_file->text().toStdString(), options);
+    _job = std::make_unique<Core::HyperRipperJob>(_file->text().toStdString(), options, _driver);
     _job->Start();
     SetRunning(true);
     _timer->start(100);
@@ -439,7 +453,8 @@ void HyperRipperDialog::Poll()
     }
     if (!_job->IsDone())
     {
-        _status->setText(tr("Scanning: %1 of %2").arg(ArchiveTableModel::FormatSize(done), ArchiveTableModel::FormatSize(total)));
+        _status->setText(total > 0 && done >= total ? tr("Checking decoded content…")
+                                                    : tr("Scanning: %1 of %2").arg(ArchiveTableModel::FormatSize(done), ArchiveTableModel::FormatSize(total)));
         return;
     }
     _timer->stop();
@@ -455,6 +470,24 @@ void HyperRipperDialog::Poll()
         return;
     }
     auto results = _job->GetResults();
+    const auto diagnostics = _job->GetDiagnostics();
+    QString summary = tr("%1 signature matches tested · %2 rejected · %3 below minimum")
+                          .arg(diagnostics.Candidates).arg(diagnostics.Rejected).arg(diagnostics.BelowMinimum);
+    if (!diagnostics.ArchiveFormat.empty())
+    {
+        summary += "\n" + tr("Archive driver opened %1").arg(QString::fromStdString(diagnostics.ArchiveFormat));
+    }
+    if (diagnostics.DecodedStreams || diagnostics.DecodeFailures || diagnostics.LimitsReached)
+    {
+        summary += "\n" + tr("%1 streams decoded · %2 decode failures · %3 scan limits reached")
+                               .arg(diagnostics.DecodedStreams).arg(diagnostics.DecodeFailures).arg(diagnostics.LimitsReached);
+    }
+    if (!diagnostics.ArchiveError.empty())
+    {
+        summary += "\n" + QString::fromStdString(diagnostics.ArchiveError);
+    }
+    _stats->setText(summary);
+    _hexDump->clear();
     _progress->setValue(1000);
     if (!results.empty())
     {
@@ -468,10 +501,18 @@ void HyperRipperDialog::Poll()
         QString hrfMessage;
         if (_hrfGroup->isChecked())
         {
+            const auto ranges = std::count_if(results.begin(), results.end(), [](const auto &file) { return !file.Archive && !file.Decoded; });
             try
             {
-                SaveHrf(results, names);
-                hrfMessage = tr(", saved in %1").arg(_hrfFile->text());
+                if (ranges > 0)
+                {
+                    SaveHrf(results, names);
+                    hrfMessage = tr(" · %1 byte ranges saved to %2").arg(ranges).arg(_hrfFile->text());
+                }
+                else
+                {
+                    hrfMessage = tr(" · HRF requires byte ranges in the original file");
+                }
             }
             catch (const std::exception &error)
             {
@@ -489,7 +530,7 @@ void HyperRipperDialog::Poll()
     }
     else
     {
-        _status->setText(tr("Nothing found"));
+        _status->setText(diagnostics.Candidates == 0 ? tr("No supported signatures found") : tr("No assets passed validation"));
     }
 }
 
@@ -510,7 +551,9 @@ void HyperRipperDialog::LoadSettings()
         }
     }
     _excludeNoisy->setChecked(GetInt(_settings, "excludeNoisy", 0) != 0);
-    _minSize->setValue(static_cast<int>(GetInt(_settings, "minSize", 64)));
+    _minSize->setValue(static_cast<int>(GetInt(_settings, "minSize", 0)));
+    _scanInside->setChecked(GetInt(_settings, "scanInside", 0) != 0);
+    _deepScan->setChecked(GetInt(_settings, "deepScan", 0) != 0);
     _bufferKiB->setValue(static_cast<int>(GetInt(_settings, "bufferKiB", 4096)));
     _autoStart->setChecked(GetInt(_settings, "autoStart", 0) != 0);
     _openWhenDone->setChecked(GetInt(_settings, "openWhenDone", 0) != 0);
@@ -563,6 +606,8 @@ void HyperRipperDialog::StoreSettings() const
     put("unchecked", unchecked);
     flag("excludeNoisy", _excludeNoisy->isChecked());
     put("minSize", std::to_string(_minSize->value()));
+    flag("scanInside", _scanInside->isChecked());
+    flag("deepScan", _deepScan->isChecked());
     put("bufferKiB", std::to_string(_bufferKiB->value()));
     flag("autoStart", _autoStart->isChecked());
     flag("openWhenDone", _openWhenDone->isChecked());

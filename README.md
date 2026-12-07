@@ -30,7 +30,7 @@ Dragon UnPACKer++ is free software under the [Mozilla Public License 2.0](LICENS
 - **Preview** images (TGA, DDS with BC1 to BC7, PNG, JPEG, GIF, BMP, WebP), 3D meshes (OBJ), sounds (WAV, Ogg, MP3), text and a hex dump of anything else. Previews run in worker threads and never block the window.
 - **Extract** selected entries or whole archives as background jobs with progress, cancel and a conflict policy; optionally convert images to PNG; export the entry list as CSV, JSON or text. Every name written to disk is sanitized, so a hostile archive cannot write outside the destination.
 - **Understand game engines, not only containers**: Unity asset bundles and serialized files (textures including crunched, ETC and ASTC, sprites, cubemaps, meshes as OBJ, sounds, text, fonts), FMOD banks (Vorbis, MP3 and PCM become playable files), XNA `.xnb` (textures, sounds, SpriteFonts as an atlas plus BMFont description), XACT wave banks, GameMaker data files.
-- **HyperRipper**: scan any file for embedded PNG, JPEG, GIF, BMP, RIFF, Ogg, ZIP, DDS and MIDI data and extract what it finds.
+- **HyperRipper** opens known archives and scans their decoded entries, finds embedded files including ZIP, FSB5, UnityFS and KTX textures, and can search inside gzip and zlib streams.
 - Dark and light themes (by default as the desktop is, following its changes), 11 languages (English, Portuguese, Spanish, Italian, French, German, Polish, Russian, Chinese, Japanese, Arabic and Hebrew, right to left included), command line hooks for scripting and tests.
 - Handles very large archives: 300,000 entries are indexed in a tenth of a second.
 
@@ -123,6 +123,8 @@ dragonunpacker [archive]
     --screenshot=FILE.png  --quit               for automated tests
     -platform offscreen                         no display needed
 ```
+
+Use `dragonunpacker --hyperripper=FILE --rip-diagnostics` to list HyperRipper results and scan diagnostics without a window. Raw matches are reported as type, offset, and size. Results found in decoded content include a source path and use offsets relative to that source. Add `--rip-deep` to try gzip and zlib streams, `--rip-inside` to continue scanning inside accepted matches, or `--rip-raw` to bypass the archive driver. In the dialog, HRF exports include matches with byte ranges in the original file. [HyperRipper recovery plan](docs/HYPERRIPPER_PLAN.md)
 
 ## How it works
 

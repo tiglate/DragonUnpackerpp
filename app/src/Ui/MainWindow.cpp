@@ -602,7 +602,8 @@ void MainWindow::ApplySettings()
 
 void MainWindow::OnHyperRipper()
 {
-    HyperRipperDialog dialog(QString::fromStdString(_settings.LastOpenDirectory), &_settings, this);
+    HyperRipperDialog dialog(QString::fromStdString(_settings.LastOpenDirectory), &_settings, this,
+                             _driverHost.IsLoaded() ? &_driverHost.GetDriver() : nullptr);
     connect(&dialog, &HyperRipperDialog::OpenResults, this, [this](std::shared_ptr<const Core::ArchiveSource> source) { OpenSource(std::move(source)); });
     dialog.exec();
 }
@@ -611,8 +612,8 @@ auto MainWindow::OpenRipped(const QString &path) -> bool
 {
     try
     {
-        auto files = Core::HyperRipper::Scan(path.toStdString());
-        return OpenSource(std::make_shared<Core::RippedArchiveSource>(path.toStdString(), std::move(files)));
+        auto report = Core::HyperRipper::Search(path.toStdString(), {}, _driverHost.IsLoaded() ? &_driverHost.GetDriver() : nullptr);
+        return OpenSource(std::make_shared<Core::RippedArchiveSource>(path.toStdString(), std::move(report.Files)));
     }
     catch (const std::exception &error)
     {

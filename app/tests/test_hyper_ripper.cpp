@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include <algorithm>
+#include <zlib.h>
 
 #include "Core/HyperRipper.h"
 #include "TestSupport.h"
@@ -141,20 +142,62 @@ auto Ogg() -> Blob
     return b;
 }
 
-auto Zip() -> Blob
+auto Compress(const Blob &input, int windowBits) -> Blob
 {
+    z_stream stream{};
+    REQUIRE(deflateInit2(&stream, Z_BEST_COMPRESSION, Z_DEFLATED, windowBits, 8, Z_DEFAULT_STRATEGY) == Z_OK);
+    Blob output(deflateBound(&stream, static_cast<uLong>(input.size())));
+    stream.next_in = const_cast<Bytef *>(input.data());
+    stream.avail_in = static_cast<uInt>(input.size());
+    stream.next_out = output.data();
+    stream.avail_out = static_cast<uInt>(output.size());
+    const int status = deflate(&stream, Z_FINISH);
+    const auto size = stream.total_out;
+    deflateEnd(&stream);
+    REQUIRE(status == Z_STREAM_END);
+    output.resize(size);
+    return output;
+}
+
+auto Zip(const Blob &payload = Blob(10, 1), int method = 0) -> Blob
+{
+    constexpr char NAME[] = "payload.bin";
+    constexpr auto NAME_LENGTH = sizeof(NAME) - 1;
+    const auto compressed = method == 8 ? Compress(payload, -15) : payload;
+    const auto crc = static_cast<std::uint32_t>(crc32(0, payload.data(), static_cast<uInt>(payload.size())));
     Blob b{'P', 'K', 3, 4};
     Le16(b, 20);
     Le16(b, 0);
-    Le16(b, 0); // method: stored
-    Append(b, Blob(18, 0));
-    Text(b, "abc");
-    Append(b, Blob(10, 1));
-    Text(b, std::string("PK\x05\x06", 4));
-    Append(b, Blob(16, 0));
-    Le16(b, 4); // comment length
+    Le16(b, method);
+    Le32(b, 0);
+    Le32(b, crc);
+    Le32(b, static_cast<std::uint32_t>(compressed.size()));
+    Le32(b, static_cast<std::uint32_t>(payload.size()));
+    Le16(b, NAME_LENGTH);
+    Le16(b, 0);
+    Text(b, NAME);
+    Append(b, compressed);
+    const auto directory = static_cast<std::uint32_t>(b.size());
+    b.insert(b.end(), {'P', 'K', 1, 2});
+    Le16(b, 20);
+    Append(b, Blob(b.begin() + 4, b.begin() + 30));
+    Append(b, Blob(14, 0));
+    Text(b, NAME);
+    const auto directorySize = static_cast<std::uint32_t>(b.size()) - directory;
+    b.insert(b.end(), {'P', 'K', 5, 6});
+    Le32(b, 0);
+    Le16(b, 1);
+    Le16(b, 1);
+    Le32(b, directorySize);
+    Le32(b, directory);
+    Le16(b, 4);
     Text(b, "note");
     return b;
+}
+
+void Write(const std::filesystem::path &path, const Blob &bytes)
+{
+    std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
 }
 
 auto Dds() -> Blob
@@ -735,4 +778,181 @@ TEST_CASE("The types know their kinds and the ones that give false positives")
     CHECK(video >= 6);
     CHECK(image >= 8);
     CHECK(noisy >= 3);
+}
+
+
+TEST_CASE("HyperRipper recovers assets from compressed archive entries and embedded ZIPs")
+{
+    Dup::Tests::TempDirectory directory;
+    const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
+    const auto path = directory.GetPath() / "container.bin";
+    const auto image = Gif();
+    Blob payload(100, 0x44);
+    Append(payload, image);
+    const auto zip = Zip(payload, 8);
+    CHECK(std::search(zip.begin(), zip.end(), image.begin(), image.end()) == zip.end());
+
+    SUBCASE("archive at the start of the file")
+    {
+        Write(path, zip);
+    }
+    SUBCASE("archive inside a blob")
+    {
+        Blob wrapper(91, 0x55);
+        Append(wrapper, zip);
+        Append(wrapper, Blob(87, 0x66));
+        Write(path, wrapper);
+    }
+
+    const HyperRipper::Options options;
+    const auto report = HyperRipper::Search(path, options, driver.get());
+    const auto asset = std::find_if(report.Files.begin(), report.Files.end(), [](const auto &file) { return file.Type == "GIF"; });
+    REQUIRE(asset != report.Files.end());
+    CHECK(asset->SourcePath.ends_with("payload.bin\\GIF@100.gif"));
+    const auto archive = RippedArchiveSource(path, report.Files).Open();
+    const auto bytes = archive->ExtractToMemory(asset - report.Files.begin(), 1024);
+    CHECK(Blob(reinterpret_cast<const std::uint8_t *>(bytes.data()), reinterpret_cast<const std::uint8_t *>(bytes.data()) + bytes.size()) == image);
+    const auto native = std::find_if(report.Files.begin(), report.Files.end(), [](const auto &file) { return file.Archive != nullptr; });
+    REQUIRE(native != report.Files.end());
+    CHECK(archive->ExtractToMemory(native - report.Files.begin(), 1024).size() == payload.size());
+}
+
+TEST_CASE("HyperRipper validates ZIP ownership and can scan inside a confirmed ZIP")
+{
+    Dup::Tests::TempDirectory directory;
+    const auto path = directory.GetPath() / "overlap.bin";
+    const auto image = Gif();
+    const auto zip = Zip(image);
+    Blob input(zip.begin(), zip.begin() + 30);
+    Append(input, image);
+    Append(input, zip);
+    Write(path, input);
+
+    HyperRipper::Options options;
+    options.BlockSize = 4096;
+    auto files = HyperRipper::Scan(path, options);
+    REQUIRE(files.size() == 2);
+    CHECK(files[0].Type == "GIF");
+    CHECK(files[0].Size == static_cast<std::int64_t>(image.size()));
+    CHECK(files[1].Type == "ZIP");
+    CHECK(files[1].Offset == 30 + static_cast<std::int64_t>(image.size()));
+    options.SkipInsideFound = false;
+    files = HyperRipper::Scan(path, options);
+    REQUIRE(files.size() == 3);
+    CHECK(files[2].Type == "GIF");
+}
+
+TEST_CASE("HyperRipper deep scan verifies and recovers nested gzip and zlib streams")
+{
+    Dup::Tests::TempDirectory directory;
+    const auto path = directory.GetPath() / "packed.dat";
+    const auto image = Gif();
+    Blob payload(71, 0x55);
+    Append(payload, image);
+    Blob input(37, 0x11);
+    Append(input, Compress(Compress(payload, 15), 15 + 16));
+    Write(path, input);
+    HyperRipper::Options options;
+    options.Types = {"GIF"};
+    CHECK(HyperRipper::Search(path, options, nullptr).Files.empty());
+    options.DeepScan = true;
+    const auto report = HyperRipper::Search(path, options, nullptr);
+    REQUIRE(report.Files.size() == 1);
+    CHECK(report.Diagnostics.DecodedStreams == 2);
+    CHECK(report.Files[0].SourcePath == "gzip@37\\zlib@0\\GIF@71.gif");
+    const auto bytes = RippedArchiveSource(path, report.Files).Open()->ExtractToMemory(0, 1024);
+    CHECK(Blob(reinterpret_cast<const std::uint8_t *>(bytes.data()), reinterpret_cast<const std::uint8_t *>(bytes.data()) + bytes.size()) == image);
+    input.back() ^= 1;
+    Write(path, input);
+    const auto corrupt = HyperRipper::Search(path, options, nullptr);
+    CHECK(corrupt.Files.empty());
+    CHECK(corrupt.Diagnostics.DecodeFailures >= 1);
+}
+
+TEST_CASE("HyperRipper finds embedded engine containers and opens their entries")
+{
+    Dup::Tests::TempDirectory directory;
+    const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
+    const auto path = directory.GetPath() / "engine.dat";
+    Blob input(91, 0x55);
+    const auto fsb = Dup::Tests::ReadFile(Dup::Tests::Fixture("test.fsb"));
+    const auto unity = Dup::Tests::ReadFile(Dup::Tests::Fixture("ufs7.bundle"));
+    Text(input, fsb);
+    Text(input, unity);
+    Text(input, "padding");
+    Write(path, input);
+    const auto report = HyperRipper::Search(path, {}, driver.get());
+    for (const auto &[prefix, ext] : std::vector<std::pair<std::string, std::string>>{{"FSB5@91\\", ".wav"}, {"UNITYFS@", ".txt"}})
+    {
+        const auto entry = std::find_if(report.Files.begin(), report.Files.end(), [&](const auto &file) {
+            return file.Archive && file.SourcePath.starts_with(prefix) && file.SourcePath.ends_with(ext);
+        });
+        REQUIRE(entry != report.Files.end());
+        const auto bytes = RippedArchiveSource(path, report.Files).Open()->ExtractToMemory(entry - report.Files.begin(), 1024 * 1024);
+        CHECK_FALSE(bytes.empty());
+    }
+}
+
+TEST_CASE("HyperRipper uses texture structure to establish the carved extent")
+{
+    Dup::Tests::TempDirectory directory;
+    const auto path = directory.GetPath() / "textures.bin";
+    Blob input(87, 0xa0);
+    const auto start = static_cast<std::int64_t>(input.size());
+    Text(input, "\xabKTX 11\xbb\r\n\x1a\n");
+    for (const std::uint32_t field : {0x04030201, 0x1401, 1, 0x1908, 0x8058, 0x1908, 2, 1, 0, 0, 1, 1, 0, 8})
+    {
+        Le32(input, field);
+    }
+    Append(input, Blob(8, 0xff));
+    const auto ktx2Start = static_cast<std::int64_t>(input.size());
+    Text(input, "\xabKTX 20\xbb\r\n\x1a\n");
+    for (const std::uint32_t field : {9, 1, 1, 1, 0, 0, 1, 1, 0, 104, 44, 0, 0, 0, 0, 0, 0, 148, 0, 1, 0, 1, 0, 44})
+    {
+        Le32(input, field);
+    }
+    Append(input, Blob(40, 0));
+    input.push_back(0x77);
+    Append(input, Blob(17, 0xa0));
+    Write(path, input);
+
+    HyperRipper::Options options;
+    options.Types = {"KTX", "KTX2"};
+    auto files = HyperRipper::Scan(path, options);
+    REQUIRE(files.size() == 2);
+    CHECK(files[0].Offset == start);
+    CHECK(files[0].Size == 76);
+    CHECK(files[1].Offset == ktx2Start);
+    CHECK(files[1].Size == 149);
+    input[static_cast<std::size_t>(ktx2Start) + 80] = 110; // overlapping level and descriptor
+    Write(path, input);
+    CHECK(HyperRipper::Scan(path, options).size() == 1);
+}
+
+TEST_CASE("HyperRipper checks RLE Targa packets and labels header-only candidates")
+{
+    Dup::Tests::TempDirectory directory;
+    const auto path = directory.GetPath() / "images.bin";
+    auto uncertain = Tga();
+    auto confirmed = Tga();
+    confirmed.resize(18);
+    confirmed[2] = 10;
+    confirmed.insert(confirmed.end(), {0xbf, 0x11, 0x22, 0x33}); // RLE run of 64 pixels
+    Append(confirmed, Blob(8, 0));
+    Text(confirmed, "TRUEVISION-XFILE.");
+    confirmed.push_back(0);
+    Blob input = uncertain;
+    Append(input, confirmed);
+    Write(path, input);
+
+    HyperRipper::Options options;
+    options.Types = {"TGA"};
+    auto files = HyperRipper::Scan(path, options);
+    REQUIRE(files.size() == 2);
+    CHECK(files[0].CandidateEvidence == "TGA header and pixel extent");
+    CHECK(files[1].CandidateEvidence.empty());
+    CHECK(files[1].Size == static_cast<std::int64_t>(confirmed.size()));
+    input[uncertain.size() + 18] = 0xc0; // packet claims more pixels than the image
+    Write(path, input);
+    CHECK(HyperRipper::Scan(path, options).size() == 1);
 }

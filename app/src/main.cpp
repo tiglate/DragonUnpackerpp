@@ -115,14 +115,63 @@ auto Benchmark(const Dup::Core::PluginPath &plugin, const std::string &file) -> 
     }
 }
 
-/// --hyperripper=FILE: lists what the HyperRipper finds (type, offset, size), no window.
-auto RipList(const std::string &file) -> int
+auto RipList(int argc, char **argv, const std::string &file) -> int
 {
     try
     {
-        for (const auto &found : Dup::Core::HyperRipper::Scan(file))
+        std::unique_ptr<Dup::Dudi7::Driver> driver;
+        if (!HasFlag(argc, argv, "rip-raw"))
         {
-            std::printf("%s\t%lld\t%lld\n", found.Type.c_str(), static_cast<long long>(found.Offset), static_cast<long long>(found.Size));
+            try
+            {
+                driver = Dup::Dudi7::Driver::Load(PluginFromArguments(argc, argv, QCoreApplication::applicationDirPath().toStdString()).Path);
+            }
+            catch (const std::exception &error)
+            {
+                std::fprintf(stderr, "HyperRipper archive driver: %s\n", error.what());
+            }
+        }
+        Dup::Core::HyperRipper::Options options;
+        options.DeepScan = HasFlag(argc, argv, "rip-deep");
+        options.SkipInsideFound = !HasFlag(argc, argv, "rip-inside");
+        const auto report = Dup::Core::HyperRipper::Search(file, options, driver.get());
+        for (const auto &found : report.Files)
+        {
+            std::printf("%s\t%lld\t%lld", found.Type.c_str(), static_cast<long long>(found.Offset), static_cast<long long>(found.Size));
+            if (!found.SourcePath.empty() || !found.CandidateEvidence.empty())
+            {
+                auto path = found.SourcePath;
+                for (char &c : path)
+                {
+                    if (c == '\t' || c == '\n' || c == '\r')
+                    {
+                        c = ' ';
+                    }
+                }
+                std::printf("\t%s", path.c_str());
+                if (!found.CandidateEvidence.empty())
+                {
+                    std::printf("\tcandidate (%s)", found.CandidateEvidence.c_str());
+                }
+            }
+            std::putchar('\n');
+        }
+        if (report.Files.empty() || HasFlag(argc, argv, "rip-diagnostics"))
+        {
+            const auto &d = report.Diagnostics;
+            std::fprintf(stderr, "HyperRipper: %zu results, %llu signature matches tested, %llu rejected, %llu below minimum, "
+                                 "%llu streams decoded, %llu decode failures, %llu scan limits reached\n",
+                         report.Files.size(), static_cast<unsigned long long>(d.Candidates), static_cast<unsigned long long>(d.Rejected),
+                         static_cast<unsigned long long>(d.BelowMinimum), static_cast<unsigned long long>(d.DecodedStreams),
+                         static_cast<unsigned long long>(d.DecodeFailures), static_cast<unsigned long long>(d.LimitsReached));
+            if (!d.ArchiveFormat.empty())
+            {
+                std::fprintf(stderr, "Archive driver opened %s\n", d.ArchiveFormat.c_str());
+            }
+            if (!d.ArchiveError.empty())
+            {
+                std::fprintf(stderr, "%s\n", d.ArchiveError.c_str());
+            }
         }
         return 0;
     }
@@ -138,7 +187,8 @@ int main(int argc, char **argv)
 {
     if (const auto ripFile = ArgumentValue(argc, argv, "hyperripper"); !ripFile.empty())
     {
-        return RipList(ripFile);
+        const QCoreApplication app(argc, argv);
+        return RipList(argc, argv, ripFile);
     }
     const auto benchmarkFile = ArgumentValue(argc, argv, "benchmark");
     if (!benchmarkFile.empty())

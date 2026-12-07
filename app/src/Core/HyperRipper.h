@@ -15,6 +15,7 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace Dup::Core
@@ -22,10 +23,40 @@ namespace Dup::Core
 /// A file found inside another file.
 struct RippedFile
 {
+    RippedFile(std::int64_t offset, std::int64_t size, std::string type, std::string extension)
+        : Offset(offset), Size(size), Type(std::move(type)), Extension(std::move(extension))
+    {
+    }
+
     std::int64_t Offset{0};
     std::int64_t Size{0};
     std::string Type;      // "PNG", "JPEG"...
     std::string Extension; // "png"...
+    std::string SourcePath; // path within the scan, empty for physical ranges of the input
+    std::shared_ptr<const std::vector<std::byte>> Decoded;
+    std::shared_ptr<const ArchiveSource> Archive;
+    std::int64_t EntryIndex{0};
+    std::int64_t DataX{0};
+    std::int64_t DataY{0};
+    std::string CandidateEvidence; // set when the extent lacks independent confirmation
+};
+
+struct RipDiagnostics
+{
+    std::uint64_t Candidates{0};
+    std::uint64_t Rejected{0};
+    std::uint64_t BelowMinimum{0};
+    std::uint64_t DecodedStreams{0};
+    std::uint64_t DecodeFailures{0};
+    std::uint64_t LimitsReached{0};
+    std::string ArchiveFormat;
+    std::string ArchiveError;
+};
+
+struct RipReport
+{
+    std::vector<RippedFile> Files;
+    RipDiagnostics Diagnostics;
 };
 
 struct SignatureInfo
@@ -79,24 +110,29 @@ class HyperRipper
     struct Options
     {
         std::set<std::string> Types;  // empty = every known type
-        std::int64_t MinSize{64};     // smaller finds are probably false positives
+        std::int64_t MinSize{0};      // optional user floor, in addition to format validation
         bool SkipInsideFound{true};   // continue after the end of a found file
         MpegOptions Mpeg;
         std::size_t BlockSize{4U * 1024 * 1024}; // bytes read at once (between 4 KiB and 256 MiB: only the speed changes)
+        bool DeepScan{false};
     };
 
     /// The types that can be found.
     [[nodiscard]] static auto Signatures() -> std::vector<SignatureInfo>;
 
-    /// Scans the file; progress(bytesDone, bytesTotal) and the stop token are checked about every megabyte.
+    /// Scans raw bytes. Progress reports the input position. The stop token cancels the scan.
     [[nodiscard]] static auto Scan(const RipReader &reader, const Options &options, const std::function<void(std::int64_t, std::int64_t)> &progress,
-                                   const std::stop_token &stop) -> std::vector<RippedFile>;
+                                   const std::stop_token &stop, RipDiagnostics *diagnostics = nullptr) -> std::vector<RippedFile>;
     [[nodiscard]] static auto Scan(const std::filesystem::path &file, const Options &options) -> std::vector<RippedFile>;
     /// Every known type, with the default options.
     [[nodiscard]] static auto Scan(const std::filesystem::path &file) -> std::vector<RippedFile>;
+    /// Includes archive entries and decoded matches. The driver must outlive the results and any archives opened from them.
+    [[nodiscard]] static auto Search(const std::filesystem::path &file, const Options &options, const Dudi7::Driver *driver,
+                                     const std::function<void(std::int64_t, std::int64_t)> &progress = {},
+                                     const std::stop_token &stop = {}) -> RipReport;
 };
 
-/// The files found, as an archive of the original file (entry names like "00012_0x0001a2b3.png").
+/// Results as an archive, with physical ranges, decoded ranges and driver entries behind the same interface.
 class RippedArchiveSource : public ArchiveSource
 {
   public:
@@ -139,7 +175,7 @@ class RippedArchiveSource : public ArchiveSource
 class HyperRipperJob
 {
   public:
-    HyperRipperJob(std::filesystem::path file, HyperRipper::Options options);
+    HyperRipperJob(std::filesystem::path file, HyperRipper::Options options, const Dudi7::Driver *driver = nullptr);
     ~HyperRipperJob();
     HyperRipperJob(const HyperRipperJob &) = delete;
     auto operator=(const HyperRipperJob &) -> HyperRipperJob & = delete;
@@ -164,6 +200,7 @@ class HyperRipperJob
     }
     /// Valid once IsDone() and not cancelled; empty when the file could not be read (see GetError()).
     [[nodiscard]] auto GetResults() const -> std::vector<RippedFile>;
+    [[nodiscard]] auto GetDiagnostics() const -> RipDiagnostics;
     [[nodiscard]] auto GetError() const -> std::string;
     [[nodiscard]] auto GetFile() const -> const std::filesystem::path &
     {
@@ -173,12 +210,13 @@ class HyperRipperJob
   private:
     std::filesystem::path _file;
     HyperRipper::Options _options;
+    const Dudi7::Driver *_driver;
     std::atomic<bool> _done{false};
     std::atomic<bool> _cancelled{false};
     std::atomic<std::int64_t> _bytesDone{0};
     std::atomic<std::int64_t> _bytesTotal{0};
     mutable std::mutex _mutex;
-    std::vector<RippedFile> _results;
+    RipReport _report;
     std::string _error;
     std::jthread _thread;
 };
