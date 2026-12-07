@@ -19,6 +19,7 @@ class QPushButton;
 class QSlider;
 class QStackedWidget;
 class QToolButton;
+class QVideoWidget;
 
 namespace Dup::Ui
 {
@@ -67,8 +68,8 @@ class PreviewPanel : public QWidget
     void DescriptionChanged(const QString &description);
 
   private:
-    void ShowAudio(const Core::PreviewResult &result);
-    void StopAudio();
+    void ShowMedia(const Core::PreviewResult &result);
+    void StopMedia();
 
     QStackedWidget *_pages;
     QWidget *_imagePage; // the zoom buttons and the viewer
@@ -80,13 +81,13 @@ class PreviewPanel : public QWidget
     QLabel *_message;
     QWidget *_audioPage;
     QLabel *_audioInfo;
+    QVideoWidget *_video;
     QPushButton *_playButton;
     QSlider *_position;
     QMediaPlayer *_player;
     QAudioOutput *_output;
     QBuffer _audioBuffer;
-    bool _audioLoaded{false}; // the player has a source
-    QByteArray _audioBytes;
+    bool _mediaLoaded{false};
     QString _description;
     QLabel *_note;
     std::optional<double> _modelPose;

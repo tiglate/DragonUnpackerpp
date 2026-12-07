@@ -851,6 +851,21 @@ Driver: %1, %2 formats
         <translation>预览（条目、查看器、检查器）</translation>
     </message>
     <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="491" />
+        <source>&amp;Reset Layout</source>
+        <translation>重置布局</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="496" />
+        <source>&amp;Dock Panels</source>
+        <translation>停靠面板</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="549" />
+        <source>Dock Viewer</source>
+        <translation>停靠查看器</translation>
+    </message>
+    <message>
         <location filename="../src/Ui/MainWindow.cpp" line="518" />
         <source>All supported formats (%1)</source>
         <translation>所有支持的格式 (%1)</translation>

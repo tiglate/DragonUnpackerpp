@@ -2,13 +2,12 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-// RNC ProPack compressed files, used as is by Silver (*.PAK): the whole file
-// is one RNC method 1 stream. It is presented as a single entry whose data
-// is the unpacked stream (see codecs/Rnc.cpp for the decompression).
+// RNC ProPack compressed files, including Silver's compressed level packages.
 
 #include "PathUtil.h"
 #include "Registry.h"
 #include "codecs/Rnc.h"
+#include "codecs/SilverLevel.h"
 
 namespace Dud
 {
@@ -37,6 +36,12 @@ class RncArchive : public Archive
         if (_header.UnpackedSize > RncMaxUnpackedSize)
             Fail(DUDI7_ERR_UNSUPPORTED, "RNC unpacked size is too large");
 
+        if (_header.Method == 1 && _header.UnpackedSize <= 16 * 1024 * 1024 &&
+            ExtensionMatches("*.PAK;*.BAK;*.NEW;*.OLD", _stream->Path()))
+        {
+            if (OpenSilverLevel())
+                return;
+        }
         _formatId = "RNC" + std::to_string(_header.Method);
         _dirSeparator = "";
         _extractInternal = true;
@@ -45,15 +50,21 @@ class RncArchive : public Archive
             _header.Method, _header.PackedSize);
     }
 
-    auto Extract(int64_t, const Sink &sink) -> int32_t override
+    auto Extract(int64_t index, const Sink &sink) -> int32_t override
     {
+        if (!_previews.empty())
+        {
+            if (static_cast<size_t>(index) < _previews.size())
+            {
+                const auto &data = _previews[index].second;
+                return ExtractBytes(data.data(), data.size(), sink);
+            }
+            return Archive::Extract(index, sink);
+        }
         std::vector<uint8_t> unpacked;
         try
         {
-            std::vector<uint8_t> packed(static_cast<size_t>(_header.PackedSize) + RncHeaderSize);
-            _stream->Seek(0);
-            _stream->ReadBuffer(packed.data(), packed.size());
-            unpacked = RncUnpack(packed, _header);
+            unpacked = ReadUnpacked();
         }
         catch (const RncError &e)
         {
@@ -64,12 +75,56 @@ class RncArchive : public Archive
     }
 
   private:
+    auto ReadUnpacked() -> std::vector<uint8_t>
+    {
+        std::vector<uint8_t> packed(static_cast<size_t>(_header.PackedSize) + RncHeaderSize);
+        _stream->Seek(0);
+        _stream->ReadBuffer(packed.data(), packed.size());
+        return RncUnpack(packed, _header);
+    }
+
+    auto OpenSilverLevel() -> bool
+    {
+        std::unique_ptr<Reader> unpacked;
+        SilverLevel level;
+        try
+        {
+            unpacked = std::make_unique<Reader>(ReadUnpacked());
+            level = ReadSilverLevel(*unpacked);
+        }
+        catch (const RncError &)
+        {
+            return false;
+        }
+        catch (const Error &)
+        {
+            return false;
+        }
+        catch (const ReadError &)
+        {
+            return false;
+        }
+        const auto name = ChangeFileExt(FileNameOf(_stream->Path()), ".bin");
+        _stream = std::move(unpacked);
+        _previews = std::move(level.Previews);
+        _formatId = "SILVERPAK";
+        _dirSeparator = "/";
+        _extractInternal = true;
+        for (const auto &[filename, data] : _previews)
+            Add(filename, 0, data.size());
+        Add(name, 0, _stream->Size(), level.Sections[0].Preview);
+        for (const auto &section : level.Sections)
+            Add(std::string("chunks/") + section.Name + ".bin", section.Offset, section.Size, section.Preview);
+        return true;
+    }
+
     RncHeader _header;
+    std::vector<std::pair<std::string, std::vector<uint8_t>>> _previews;
 };
 } // namespace
 
 void RegisterRnc()
 {
-    Register<RncArchive>("*.PAK;*.RNC", "Silver (*.PAK)|RNC ProPack compressed file (*.RNC)");
+    Register<RncArchive>("*.PAK;*.RNC;*.BAK;*.NEW;*.OLD", "Silver (*.PAK, *.BAK, *.NEW, *.OLD)|RNC ProPack compressed file (*.RNC)");
 }
 } // namespace Dud

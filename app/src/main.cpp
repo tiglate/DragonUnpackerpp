@@ -46,6 +46,13 @@
 
 namespace di = boost::di;
 
+#ifdef DUP_TEST_DOCK_LAYOUT
+namespace Dup::Tests
+{
+auto TestDockLayout(Ui::MainWindow &window) -> bool;
+}
+#endif
+
 namespace
 {
 auto ArgumentValue(int argc, char **argv, const std::string &name) -> std::string
@@ -207,6 +214,12 @@ int main(int argc, char **argv)
     window->SetInteractive(!HasFlag(argc, argv, "quit"));
     window->show();
 
+#ifdef DUP_TEST_DOCK_LAYOUT
+    if (HasFlag(argc, argv, "test-dock-layout"))
+    {
+        return Dup::Tests::TestDockLayout(*window) ? 0 : 1;
+    }
+#endif
     const auto openFile = ArgumentValue(argc, argv, "open");
     if (!openFile.empty())
     {

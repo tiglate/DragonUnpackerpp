@@ -43,6 +43,7 @@
 #include <QDragEnterEvent>
 #include <QTemporaryDir>
 #include <QToolBar>
+#include <QToolButton>
 #include <QUrl>
 #include <QDropEvent>
 #include <QLineEdit>
@@ -88,6 +89,31 @@ namespace Dup::Ui
 {
 namespace
 {
+void RedockPanel(QDockWidget &dock)
+{
+    dock.setFloating(false);
+    dock.show();
+    dock.raise();
+}
+
+class ViewerDock : public QDockWidget
+{
+  public:
+    using QDockWidget::QDockWidget;
+
+  protected:
+    void closeEvent(QCloseEvent *event) override
+    {
+        if (isFloating() && parentWidget()->isVisible())
+        {
+            event->ignore();
+            RedockPanel(*this);
+            return;
+        }
+        QDockWidget::closeEvent(event);
+    }
+};
+
 auto EndsWithNoCase(std::string_view text, std::string_view suffix) -> bool
 {
     return text.size() >= suffix.size() &&
@@ -109,7 +135,6 @@ MainWindow::MainWindow(Core::DriverHost &driverHost, Core::AppSettings &settings
     spdlog::default_logger()->sinks().push_back(std::make_shared<QtLogSink>(_console));
 
     BuildMenus();
-    BuildDocks();
 
     _table->setModel(_tableModel);
     _table->setColumnHidden(ArchiveTableModel::DETECTED, true);
@@ -257,6 +282,8 @@ MainWindow::MainWindow(Core::DriverHost &driverHost, Core::AppSettings &settings
         menu.exec(_tree->viewport()->mapToGlobal(position));
     });
 
+    layout()->activate();
+    _defaultLayout = saveState();
     if (const auto geometry = _settings.Layout.find("geometry"); geometry != _settings.Layout.end())
     {
         restoreGeometry(QByteArray::fromBase64(QByteArray::fromStdString(geometry->second)));
@@ -414,6 +441,7 @@ void MainWindow::BuildMenus()
         }
         AboutDialog(driverText, this).exec();
     });
+    BuildDocks(*viewMenu);
 }
 
 void MainWindow::BuildToolBar(const std::vector<std::pair<QAction *, QString>> &items)
@@ -457,20 +485,31 @@ void MainWindow::changeEvent(QEvent *event)
     QMainWindow::changeEvent(event);
 }
 
-void MainWindow::BuildDocks()
+void MainWindow::BuildDocks(QMenu &viewMenu)
 {
-    auto addDock = [this](const QString &title, const QString &name, QWidget *widget, Qt::DockWidgetArea area) {
-        auto *dock = new QDockWidget(title, this);
+    auto addDock = [this](QDockWidget *dock, const QString &name, QWidget *widget, Qt::DockWidgetArea area) {
         dock->setObjectName(name);
         dock->setWidget(widget);
         addDockWidget(area, dock);
         return dock;
     };
-    auto *hierarchy = addDock(tr("Hierarchy"), "dockHierarchy", _tree, Qt::LeftDockWidgetArea);
-    auto *viewer = addDock(tr("Viewer"), "dockViewer", _preview, Qt::RightDockWidgetArea);
-    auto *inspector = addDock(tr("Inspector"), "dockInspector", _inspector, Qt::RightDockWidgetArea);
-    auto *console = addDock(tr("Console"), "dockConsole", _console, Qt::BottomDockWidgetArea);
-    auto *jobs = addDock(tr("Jobs"), "dockJobs", _jobs, Qt::BottomDockWidgetArea);
+    auto *viewerPanel = new QWidget(this);
+    auto *viewerLayout = new QVBoxLayout(viewerPanel);
+    viewerLayout->setContentsMargins(0, 0, 0, 0);
+    viewerLayout->setSpacing(0);
+    auto *dockButton = new QToolButton(viewerPanel);
+    dockButton->setObjectName("dockViewerButton");
+    dockButton->setAutoRaise(true);
+    dockButton->hide();
+    viewerLayout->addWidget(dockButton, 0, Qt::AlignRight);
+    viewerLayout->addWidget(_preview, 1);
+
+    auto *hierarchy = addDock(new QDockWidget(tr("Hierarchy"), this), "dockHierarchy", _tree, Qt::LeftDockWidgetArea);
+    auto *viewer = addDock(new ViewerDock(tr("Viewer"), this), "dockViewer", viewerPanel, Qt::RightDockWidgetArea);
+    connect(viewer, &QDockWidget::topLevelChanged, dockButton, &QToolButton::setVisible);
+    auto *inspector = addDock(new QDockWidget(tr("Inspector"), this), "dockInspector", _inspector, Qt::RightDockWidgetArea);
+    auto *console = addDock(new QDockWidget(tr("Console"), this), "dockConsole", _console, Qt::BottomDockWidgetArea);
+    auto *jobs = addDock(new QDockWidget(tr("Jobs"), this), "dockJobs", _jobs, Qt::BottomDockWidgetArea);
     tabifyDockWidget(console, jobs);
     console->raise();
     _inspector->setReadOnly(true);
@@ -480,16 +519,33 @@ void MainWindow::BuildDocks()
     resizeDocks({viewer, inspector}, {560, 200}, Qt::Vertical);
     resizeDocks({console}, {150}, Qt::Vertical);
 
-    auto *viewMenu = menuBar()->findChildren<QMenu *>().at(1);
     // workspaces: named sets of visible panels, like the layouts of the Unity editor
-    auto *workspaces = viewMenu->addMenu(tr("&Workspace"));
+    auto *workspaces = viewMenu.addMenu(tr("&Workspace"));
     workspaces->addAction(tr("&Default"), this, [this] { ApplyWorkspace("default"); });
     workspaces->addAction(tr("&Browse (folders and entries)"), this, [this] { ApplyWorkspace("browse"); });
     workspaces->addAction(tr("&Preview (entries, viewer, inspector)"), this, [this] { ApplyWorkspace("preview"); });
-    viewMenu->addSeparator();
+    auto *resetLayout = viewMenu.addAction(tr("&Reset Layout"), this, [this, console] {
+        restoreState(_defaultLayout);
+        console->raise();
+    });
+    resetLayout->setObjectName("resetLayout");
+    auto *dockPanels = viewMenu.addMenu(tr("&Dock Panels"));
+    viewMenu.addSeparator();
     for (auto *dock : {hierarchy, viewer, inspector, console, jobs})
     {
-        viewMenu->addAction(dock->toggleViewAction());
+        viewMenu.addAction(dock->toggleViewAction());
+        auto *redock = dockPanels->addAction(dock->windowTitle(), dock, [dock] { RedockPanel(*dock); });
+        redock->setObjectName(dock->objectName() + "Redock");
+        redock->setEnabled(dock->isFloating());
+        connect(dock, &QDockWidget::topLevelChanged, redock, &QAction::setEnabled);
+        if (dock == viewer)
+        {
+            redock->setIcon(Icons::Make("dock", palette().color(QPalette::WindowText)));
+            _iconActions.emplace_back(redock, "dock");
+            redock->setToolTip(tr("Dock Viewer"));
+            dockButton->setDefaultAction(redock);
+            dockButton->setAccessibleName(redock->toolTip());
+        }
     }
 }
 

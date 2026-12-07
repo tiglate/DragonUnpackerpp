@@ -16,6 +16,7 @@
 #include "Core/ThumbnailWorker.h"
 #include "Dudi7/Driver.h"
 
+#include <QByteArray>
 #include <QMainWindow>
 #include <QStringList>
 
@@ -157,7 +158,7 @@ class MainWindow : public QMainWindow
     void BuildMenus();
     void BuildToolBar(const std::vector<std::pair<QAction *, QString>> &items);
     void RebuildRecentMenu();
-    void BuildDocks();
+    void BuildDocks(QMenu &viewMenu);
     void ShowFolder(std::uint32_t folder);
     void PreviewEntry(std::uint32_t entry);
     /// -1 to show the pictures with their own colours again.
@@ -190,6 +191,7 @@ class MainWindow : public QMainWindow
     QLabel *_statusZoom;
     JobsPanel *_jobs;
     QMenu *_recentMenu{nullptr};
+    QByteArray _defaultLayout;
     std::unique_ptr<QTemporaryDir> _dragDirectory; // the files of the last drag out of the window
     std::vector<std::pair<QAction *, QString>> _iconActions; // actions with the name of their icon, redrawn when the theme changes
     QLineEdit *_filter{nullptr};

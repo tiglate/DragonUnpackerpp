@@ -23,6 +23,10 @@ python3 "$here/fuzz.py" "$plugin" "$cli" "$out/fx" 40
 python3 "$here/verify_roms.py" "$plugin" "$cli" | tail -1
 python3 "$here/verify_requiem.py" "$plugin" "$cli" "$out/fx"
 python3 "$here/test_silver.py" "$plugin" "$cli"
+python3 "$here/test_silver_eng.py" "$plugin" "$cli"
+python3 "$here/test_silver_bitmap.py" "$plugin" "$cli"
+python3 "$here/test_silver_smg.py" "$plugin" "$cli"
+python3 "$here/test_media.py" "$plugin" "$cli"
 python3 "$here/verify_lzo.py" "$plugin" "$cli" | tail -3
 python3 "$here/verify_lzma.py" "$plugin" "$cli" | tail -3
 # objects of the serialized files of the bundles: the listing and the MD5 of every entry vs unity_ref.py

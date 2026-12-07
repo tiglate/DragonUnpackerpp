@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "Core/DdsDecoder.h"
+#include "Core/PngDecoder.h"
 #include "Core/PreviewWorker.h"
 #include "TestSupport.h"
 
@@ -257,20 +258,132 @@ TEST_CASE("The preview worker reads an entry through its own archive handle; the
     }
 }
 
-TEST_CASE("Silver SCT binary sections preview decoded text through the driver")
+TEST_CASE("Standalone Ogg video streams from the original file")
 {
-    // One entry calls native function 42 with a pointer to the string Idle.
-    const std::vector<std::uint32_t> words{
-        0x1234, 1, 32, 76, 8, 80, 1, 88, 92,
-        0xfffffffc, 11, 0, 3, 42, 1, 0xfffffffd, 1, 0, 7, 0,
-        0, 0x656c6449, 0, 0x4000000a};
+    const auto path = Dup::Tests::Fixture("test-media.ogv");
+    const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
+    const auto source = std::make_shared<DriverArchiveSource>(*driver, path);
+    std::mutex mutex;
+    std::condition_variable done;
+    PreviewResult result;
+    PreviewWorker worker([&](PreviewResult next) {
+        const std::scoped_lock lock(mutex);
+        result = std::move(next);
+        done.notify_all();
+    });
+    worker.Submit({1, source, 0, "test-media.ogv", "OGGMEDIA"});
+    std::unique_lock lock(mutex);
+    REQUIRE(done.wait_for(lock, std::chrono::seconds(10), [&] { return result.Generation == 1; }));
+    CHECK(result.Kind == PreviewKind::VIDEO);
+    CHECK(result.MediaPath == path);
+    CHECK(result.Bytes.empty());
+    REQUIRE(result.Detected);
+    CHECK(result.Detected->Category == FileCategory::VIDEO);
+}
+
+TEST_CASE("Silver binary sections preview decoded content through the driver")
+{
+    std::string filename;
+    std::vector<std::uint32_t> words;
+    std::vector<std::pair<std::string_view, std::string_view>> expected;
+    std::string_view expectedExtension = "bin";
+    bool levelPackage = false;
+    bool spriteBank = false;
+    SUBCASE("SPR raw frames link to transparent sprite previews")
+    {
+        spriteBank = true;
+        expected = {{"chunks/header.bin", "Silver sprite bank"},
+                    {"chunks/animations.bin", "Jump to word"},
+                    {"chunks/frame-000.bin", ""}};
+    }
+    SUBCASE("PAK foreground, background, and navigation previews")
+    {
+        levelPackage = true;
+        expected = {{"chunks/bitmap-header.bin", "Background\t2 x 2 pixels"},
+                    {"chunks/camera.bin", "Eye Y\t2"},
+                    {"chunks/background-indices.bin", ""},
+                    {"chunks/occlusion.bin", ""},
+                    {"chunks/geometry.bin", ""}};
+    }
+    SUBCASE("GBL global templates")
+    {
+        filename = "template.gbl";
+        words = {1, 0, 3, 1, 0x3fc00000, 0xc0000000, 0x41000000};
+        expected = {{"header.bin", "Templates\t1"}, {"templates.bin", "0,3,0,1.5,-2,8"}};
+    }
+    SUBCASE("Extensionless ASCII text uses the text preview limit")
+    {
+        filename = "plop";
+        words.resize(9000, 0x0a636261);
+        words.back() = 0x0a646e65;
+        expectedExtension = "";
+        expected = {{"plop", "end\n"}};
+    }
+    SUBCASE("SCT script")
+    {
+        filename = "preview.sct";
+        // One entry calls native function 42 with a pointer to the string Idle.
+        words = {0x1234, 1, 32, 76, 8, 80, 1, 88, 92,
+                 0xfffffffc, 11, 0, 3, 42, 1, 0xfffffffd, 1, 0, 7, 0,
+                 0, 0x656c6449, 0, 0x4000000a};
+        expected = {{"header.bin", "Bytecode       36           44"},
+                    {"bytecode.bin", "native[42](data+0x0 (\"Idle\"))"},
+                    {"entry-points.bin", "Entry\tOffset\n0\t0"},
+                    {"data.bin", "Data words (signed decimal or relocated reference)"},
+                    {"relocations.bin", "bytecode  40           data      data+0x0 (\"Idle\")"}};
+    }
+    SUBCASE("ANM tracks")
+    {
+        filename = "preview.anm";
+        // One translation track with one key on node 1 at frame 5.
+        words = {0, 6, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                 0, 0x00010100, 5, 0x3fc00000, 0xc0000000, 0};
+        expected = {{"header.bin", "Frame count\t6"},
+                    {"track-offsets.bin", "translation   0       1       1      60            0"},
+                    {"keyframes.bin", "5       1.5              -2               0"}};
+    }
+    SUBCASE("ANM frame-major variant")
+    {
+        filename = "preview.anm";
+        words = {0, 1, 20, 6, 0, 5};
+        words.resize((20 + 772) / 4, 0);
+        expected = {{"header.bin", "Frame record size\t772"},
+                    {"keyframes.bin", "frame,node,file_offset,flag,v0,v1,v2,v3,v4,v5,v6,v7,v8\n5,0,52,0,0"}};
+    }
+    bool hasMesh = false;
+    const auto makeShape = [&](bool triangle) {
+        filename = "preview.s3d";
+        words = {0, 3, 125, 0, 3, 0, triangle ? 1U : 0U};
+        words.resize(28, 0);
+        words.insert(words.end(), {0, 0, 0, 0x18000, 0, 0, 0, 0xffff0000, 0});
+        if (triangle)
+        {
+            words.insert(words.end(), {0x00030000, 0, 0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0});
+        }
+        const auto deformationStart = words.size();
+        words.insert(words.end(), {1, 0, 0, 3, 0, 0});
+        words.resize(deformationStart + 15, 0);
+        words.push_back(0x18000);
+        words.front() = static_cast<std::uint32_t>(words.size() * 4);
+        hasMesh = triangle;
+        expected = {{"mesh.bin", "Triangles\t0"}, {"deformation.bin", "Table 1 (1 values)\n0\t1.5"}};
+    };
+    SUBCASE("S3D shape with geometry") { makeShape(true); }
+    SUBCASE("S3D shape without triangles") { makeShape(false); }
     std::vector<std::uint8_t> bytes(words.size() * 4);
     for (std::size_t i = 0; i < words.size(); ++i)
     {
         Put32(bytes, i * 4, words[i]);
     }
     const Dup::Tests::TempDirectory directory;
-    const auto path = directory.GetPath() / "preview.sct";
+    auto path = directory.GetPath() / filename;
+    if (levelPackage || spriteBank)
+    {
+        path = Dup::Tests::Fixture(levelPackage ? "silver-level.pak" : "silver-sprite.spr");
+        const auto unpacked = Dup::Tests::ReadFile(levelPackage ? Dup::Tests::Fixture("silver-level.bin") : path);
+        bytes.assign(unpacked.begin(), unpacked.end());
+    }
+    else
     {
         std::ofstream stream(path, std::ios::binary);
         stream.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
@@ -286,13 +399,6 @@ TEST_CASE("Silver SCT binary sections preview decoded text through the driver")
         result = std::move(next);
         done.notify_all();
     });
-    const std::pair<std::string_view, std::string_view> expected[]{
-        {"header.bin", "Bytecode       36           44"},
-        {"bytecode.bin", "native[42](data+0x0 (\"Idle\"))"},
-        {"entry-points.bin", "Entry\tOffset\n0\t0"},
-        {"data.bin", "Data words (signed decimal or relocated reference)"},
-        {"relocations.bin", "bytecode  40           data      data+0x0 (\"Idle\")"},
-    };
     std::uint64_t generation = 0;
     for (const auto &[name, text] : expected)
     {
@@ -307,11 +413,43 @@ TEST_CASE("Silver SCT binary sections preview decoded text through the driver")
         {
             std::unique_lock lock(mutex);
             REQUIRE(done.wait_for(lock, std::chrono::seconds(10), [&] { return result.Generation == generation; }));
-            CHECK(result.Kind == PreviewKind::TEXT);
-            CHECK(result.Extension == "bin");
+            CHECK(result.Extension == expectedExtension);
             CHECK(result.EntrySize == info.Size);
-            CHECK(result.Text.find(text) != std::string::npos);
-            CHECK_FALSE(result.Detected.has_value());
+            if ((hasMesh && name == "mesh.bin") || name == "chunks/geometry.bin")
+            {
+                CHECK(result.Kind == PreviewKind::MESH);
+                REQUIRE(result.Geometry);
+                CHECK(result.Geometry->Triangles.size() == 3);
+                CHECK(result.Geometry->Max[0] == (levelPackage ? 1.F : 1.5F));
+                CHECK(result.Geometry->Min[1] == (levelPackage ? 0.F : -1.F));
+            }
+            else if (name == "chunks/background-indices.bin" || name == "chunks/occlusion.bin" || name == "chunks/frame-000.bin")
+            {
+                CHECK(result.Kind == PreviewKind::IMAGE_FILE);
+                const auto image = DecodePng(result.Bytes);
+                REQUIRE(image);
+                CHECK(image->Width == (spriteBank ? 3 : 2));
+                CHECK(image->Height == 2);
+                if (spriteBank)
+                {
+                    CHECK(image->Rgba[3] == 0);
+                    CHECK(image->Rgba[7] == 255);
+                }
+            }
+            else
+            {
+                CHECK(result.Kind == PreviewKind::TEXT);
+                CHECK(result.Text.find(text) != std::string::npos);
+            }
+            if (expectedExtension.empty())
+            {
+                REQUIRE(result.Detected);
+                CHECK(result.Detected->Category == FileCategory::TEXT);
+            }
+            else
+            {
+                CHECK_FALSE(result.Detected.has_value());
+            }
         }
         const auto binary = archive->ExtractToMemory(entry, bytes.size());
         CHECK(binary.size() == static_cast<std::size_t>(info.Size));

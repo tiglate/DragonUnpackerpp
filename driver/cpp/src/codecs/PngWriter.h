@@ -11,4 +11,6 @@ namespace Dud
 {
 // The RGB data is width * height * 3 bytes in top-down row order.
 auto EncodePng(const std::vector<uint8_t> &rgb, uint32_t width, uint32_t height) -> std::vector<uint8_t>;
+// The RGBA data is width * height * 4 bytes in top-down row order.
+auto EncodeRgbaPng(const std::vector<uint8_t> &rgba, uint32_t width, uint32_t height) -> std::vector<uint8_t>;
 } // namespace Dud

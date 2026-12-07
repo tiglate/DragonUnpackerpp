@@ -4,6 +4,7 @@ python3 make_fixtures.py outdir
 All of them hold the same 3 payloads (the names depend on the format)."""
 import math
 import struct, sys, os
+from runpy import run_path
 
 HELLO = b"Hello, Dragon UnPACKer!\n"
 DATA = bytes(range(256)) * 300      # > 64 KiB: several write chunks
@@ -2889,6 +2890,18 @@ for v in (0, 1, 2):
     open(os.path.join(out, "req_v%d.jam" % v), "wb").write(req_jam(v, v != 1))
 
 here = os.path.dirname(os.path.abspath(__file__))
+ogg_fixture = run_path(os.path.join(here, "ogg_fixture.py"))
+with open(os.path.join(out, "test-media.ogv"), "wb") as f:
+    f.write(ogg_fixture["media"](True))
+silver_sprite = run_path(os.path.join(here, "silver_sprite_fixture.py"))
+with open(os.path.join(out, "silver-sprite.spr"), "wb") as f:
+    f.write(silver_sprite["indexed_sprite"]())
+silver_level = run_path(os.path.join(here, "silver_level_fixture.py"))
+level_payload = b"".join(struct.pack("<I", len(data)) + data for data in silver_level["make_level"]())
+with open(os.path.join(out, "silver-level.pak"), "wb") as f:
+    f.write(silver_level["rnc_literals"](level_payload))
+with open(os.path.join(out, "silver-level.bin"), "wb") as f:
+    f.write(level_payload)
 with open(os.path.join(out, "payload.bin"), "wb") as f:
     f.write(RNC_PAYLOAD)
 for m in (1, 2):
