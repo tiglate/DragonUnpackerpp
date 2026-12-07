@@ -67,7 +67,7 @@ add_executable(dragonunpacker
     Ui/ThemeManager.cpp
     $<$<BOOL:${WIN32}>:${PROJECT_SOURCE_DIR}/resources/dragonunpacker.rc>)
 target_compile_definitions(dragonunpacker PRIVATE DUP_VERSION="${PROJECT_VERSION}")
-target_link_libraries(dragonunpacker PRIVATE Core Qt6::Widgets Qt6::Multimedia Qt6::Svg)
+target_link_libraries(dragonunpacker PRIVATE Core Qt6::Widgets Qt6::Multimedia Qt6::MultimediaWidgets Qt6::Svg)
 if (WIN32)
     # a GUI program (no console window) that keeps main() as its entry point
     set_target_properties(dragonunpacker PROPERTIES WIN32_EXECUTABLE ON)

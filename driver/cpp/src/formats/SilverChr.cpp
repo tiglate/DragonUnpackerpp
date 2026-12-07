@@ -6,10 +6,14 @@
 #include "Registry.h"
 #include "codecs/GltfWriter.h"
 #include "codecs/PngWriter.h"
+#include "codecs/SilverPalette.h"
 
 #include <array>
 #include <cmath>
+#include <iomanip>
+#include <locale>
 #include <numeric>
+#include <sstream>
 
 namespace Dud
 {
@@ -29,7 +33,7 @@ struct Chunk
 void Require(bool valid)
 {
     if (!valid)
-        throw Error(DUDI7_ERR_NOTFORMAT, "Invalid Silver CHR chunk or model data");
+        throw Error(DUDI7_ERR_NOTFORMAT, "Invalid Silver mesh or chunk data");
 }
 
 // The original chunk walker (0x4d5d40) skips payload size + 8 bytes.
@@ -67,34 +71,6 @@ auto ReadVec3(Reader &file, Coordinates encoding) -> Vec3
     }
     Require(std::ranges::all_of(floats, [](float v) { return std::isfinite(v); }));
     return floats;
-}
-
-auto LoadPalette(const std::string &path) -> std::array<uint8_t, 768>
-{
-    std::array<uint8_t, 768> palette{};
-    auto directory = std::filesystem::absolute(PathOf(path)).parent_path();
-    while (!directory.empty())
-    {
-        const auto candidate = Utf8Of(directory / "fixed.pal");
-        if (FileExists(candidate))
-        {
-            Reader file(candidate);
-            if (file.Size() == static_cast<int64_t>(palette.size()))
-            {
-                file.ReadBuffer(palette.data(), palette.size());
-                std::fill_n(palette.begin(), 3, 0); // The game clears this entry in 0x4ceb10.
-                return palette;
-            }
-        }
-        const auto parent = directory.parent_path();
-        if (parent == directory)
-            break;
-        directory = parent;
-    }
-    // Keep the palette indices visible when the model is copied out of the game tree.
-    for (size_t i = 0; i < 256; ++i)
-        std::fill_n(palette.begin() + i * 3, 3, static_cast<uint8_t>(i));
-    return palette;
 }
 
 struct Texture
@@ -510,7 +486,7 @@ class SilverChrArchive : public Archive
 
         if (!texture.Indices.empty())
         {
-            const auto palette = LoadPalette(_stream->Path());
+            const auto palette = LoadSilverPalette(_stream->Path()).Colors;
             std::vector<uint8_t> rgb;
             rgb.reserve(texture.Indices.size() * 3);
             for (uint8_t index : texture.Indices)
@@ -554,10 +530,132 @@ class SilverChrArchive : public Archive
     std::string _obj;
     std::vector<uint8_t> _png;
 };
+
+void DescribeDeformationBlock(std::ostringstream &report, Reader &file, int64_t size)
+{
+    report << "File offset\t" << file.Pos() << "\nByte size\t" << size << '\n';
+    if (size >= 4)
+        report << "File offset\tRaw word\tSigned value\n";
+    for (; size >= 4; size -= 4)
+    {
+        const auto offset = file.Pos();
+        const auto word = file.I32();
+        report << offset << "\t0x" << std::hex << std::setfill('0') << std::setw(8)
+               << static_cast<uint32_t>(word) << std::dec << '\t' << word << '\n';
+    }
+    if (size > 0)
+    {
+        report << "Trailing bytes at " << file.Pos() << " (hex)" << std::hex;
+        for (; size > 0; --size)
+            report << ' ' << std::setw(2) << std::setfill('0') << static_cast<unsigned>(file.U8());
+        report << std::dec << '\n';
+    }
+}
+
+class SilverS3dArchive : public Archive
+{
+  public:
+    static auto RequiresExtension() -> bool { return true; }
+
+    static auto Check(Reader &file) -> bool
+    {
+        if (file.Size() < 4 + 108 + 60)
+            return false;
+        file.Seek(0);
+        return file.U32() == file.Size() && file.U32() == 3;
+    }
+
+    void Parse() override
+    {
+        Require(Check(*_stream));
+        _stream->Seek(8);
+        const auto meshId = _stream->U32();
+        _stream->Skip(4);
+        const auto vertices = _stream->U32();
+        const auto normals = _stream->U32();
+        const auto polygons = _stream->U32();
+
+        _stream->Seek(4);
+        const auto mesh = ReadMesh(*_stream, {4, _stream->Size()}, {}, {}, false);
+        const int64_t tail = _stream->Pos();
+        Require(_stream->Size() - tail >= 60);
+        const std::array counts{_stream->U32(), _stream->U32(), _stream->U32()};
+        const auto deformationVertices = _stream->U32();
+        const int64_t records = _stream->U32();
+        const int64_t links = _stream->U32();
+        // The type-3 fixups at 0x4d5fe0 locate three word arrays and two
+        // byte sections after this 60-byte header.
+        const int64_t arrays = std::accumulate(counts.begin(), counts.end(), int64_t{0}) * 4;
+        Require(tail + 60 + arrays + records + links == _stream->Size());
+
+        _formatId = "SILVERS3D";
+        _dirSeparator = "";
+        _extractInternal = true;
+        const auto name = ChangeFileExt(FileNameOf(_stream->Path()), "");
+        if (!mesh.Positions.empty())
+        {
+            size_t first = 1;
+            std::string obj;
+            AppendObj(obj, mesh, {}, first);
+            AddGenerated(name + ".obj", std::move(obj));
+        }
+        AddGenerated("shape.txt", "Silver compiled shape\n\nMesh ID\t" + std::to_string(meshId) +
+                "\nVertices\t" + std::to_string(vertices) + "\nNormals\t" + std::to_string(normals) +
+                "\nPolygons\t" + std::to_string(polygons) +
+                "\nTriangles\t" + std::to_string(mesh.Positions.size() / 3) +
+                "\n\nDeformation section\nFile offset\t" + std::to_string(tail) +
+                "\nVertex count\t" + std::to_string(deformationVertices) +
+                "\nWord array counts\t" + std::to_string(counts[0]) + ", " + std::to_string(counts[1]) +
+                ", " + std::to_string(counts[2]) +
+                "\nFirst byte section size\t" + std::to_string(records) +
+                "\nSecond byte section size\t" + std::to_string(links) + "\n");
+
+        std::ostringstream report;
+        report.imbue(std::locale::classic());
+        report << "Silver shape deformation\n\nFile offset\t" << tail << "\nVertex count\t" << deformationVertices
+               << "\n\nCoordinate tables (signed 16.16)\n";
+        _stream->Seek(tail + 60);
+        for (size_t table = 0; table < counts.size(); ++table)
+        {
+            report << "\nTable " << table + 1 << " (" << counts[table] << " values)\n";
+            for (uint32_t i = 0; i < counts[table]; ++i)
+                report << i << '\t' << GltfWriter::Num(_stream->I32() / 65536.0) << '\n';
+        }
+        report << "\nFirst data block (file offsets, unverified fields)\n";
+        DescribeDeformationBlock(report, *_stream, records);
+        report << "\nSecond data block (file offsets, unverified fields)\n";
+        DescribeDeformationBlock(report, *_stream, links);
+        AddGenerated("deformation.txt", std::move(report).str());
+        Add("mesh.bin", 0, tail, 1);
+        Add("deformation.bin", tail, _stream->Size() - tail, _generated.size());
+    }
+
+    auto Extract(int64_t index, const Sink &sink) -> int32_t override
+    {
+        if (index >= static_cast<int64_t>(_generated.size()))
+            return Archive::Extract(index, sink);
+        const auto &data = _generated[index];
+        return ExtractBytes(data.data(), data.size(), sink);
+    }
+
+  private:
+    void AddGenerated(const std::string &name, std::string data)
+    {
+        Add(name, 0, data.size());
+        _generated.push_back(std::move(data));
+    }
+
+    std::vector<std::string> _generated;
+};
 } // namespace
 
 void RegisterSilverChr()
 {
     Register<SilverChrArchive>("*.CHR", "Silver character model (*.CHR)");
+}
+
+void RegisterSilverS3d()
+{
+    Register<SilverS3dArchive>("*.S3D", "Silver compiled shape (*.S3D)");
 }
 } // namespace Dud

@@ -28,6 +28,7 @@ const QHash<QString, QString> &Shapes()
         {"back", R"(<path d="M15 5l-7 7 7 7"/>)"},
         {"forward", R"(<path d="M9 5l7 7-7 7"/>)"},
         {"up", R"(<path d="M5 15l7-7 7 7"/>)"},
+        {"dock", R"(<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M6 12h6m-3-3 3 3-3 3"/>)"},
         {"search", R"(<circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/>)"},
         {"hyperripper", R"(<circle cx="10" cy="10" r="6"/><path d="M15 15l6 6M8 10h4M10 8v4"/>)"},
         {"options", R"(<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>)"},

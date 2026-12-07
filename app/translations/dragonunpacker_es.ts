@@ -851,6 +851,21 @@ Controlador: %1, %2 formatos
         <translation>Vista previa (entradas, visor, inspector)</translation>
     </message>
     <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="491" />
+        <source>&amp;Reset Layout</source>
+        <translation>Restablecer disposición</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="496" />
+        <source>&amp;Dock Panels</source>
+        <translation>Acoplar paneles</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="549" />
+        <source>Dock Viewer</source>
+        <translation>Acoplar visor</translation>
+    </message>
+    <message>
         <location filename="../src/Ui/MainWindow.cpp" line="518" />
         <source>All supported formats (%1)</source>
         <translation>Todos los formatos compatibles (%1)</translation>

@@ -851,6 +851,21 @@ Treiber: %1, %2 Formate
         <translation>Vorschau (Einträge, Betrachter, Inspektor)</translation>
     </message>
     <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="491" />
+        <source>&amp;Reset Layout</source>
+        <translation>Layout zurücksetzen</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="496" />
+        <source>&amp;Dock Panels</source>
+        <translation>Bereiche andocken</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="549" />
+        <source>Dock Viewer</source>
+        <translation>Betrachter andocken</translation>
+    </message>
+    <message>
         <location filename="../src/Ui/MainWindow.cpp" line="518" />
         <source>All supported formats (%1)</source>
         <translation>Alle unterstützten Formate (%1)</translation>

@@ -851,6 +851,21 @@ Driver: %1, %2 formats
         <translation>プレビュー（エントリ、ビューアー、インスペクター）</translation>
     </message>
     <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="491" />
+        <source>&amp;Reset Layout</source>
+        <translation>レイアウトをリセット</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="496" />
+        <source>&amp;Dock Panels</source>
+        <translation>パネルをドッキング</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="549" />
+        <source>Dock Viewer</source>
+        <translation>ビューアーをドッキング</translation>
+    </message>
+    <message>
         <location filename="../src/Ui/MainWindow.cpp" line="518" />
         <source>All supported formats (%1)</source>
         <translation>サポートされているすべての形式 (%1)</translation>

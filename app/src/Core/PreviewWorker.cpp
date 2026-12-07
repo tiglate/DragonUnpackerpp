@@ -505,9 +505,9 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
         result.Bytes.assign(bytes.begin(), bytes.end());
         return result;
     }
-    else if (AUDIO_EXTENSIONS.contains(extension) && !truncated)
+    else if ((AUDIO_EXTENSIONS.contains(extension) || extension == "ogv") && !truncated)
     {
-        result.Kind = PreviewKind::AUDIO;
+        result.Kind = extension == "ogv" ? PreviewKind::VIDEO : PreviewKind::AUDIO;
         result.Bytes.assign(bytes.begin(), bytes.end());
         return result;
     }
@@ -604,22 +604,32 @@ void PreviewWorker::Run(const std::stop_token &stop)
                 names.ByName.clear();
             }
             const auto info = archive->GetEntry(request.Entry);
-            // Silver SCT binary sections refer to their decoded text entry by one-based index.
-            const bool decoded = request.FormatId == "SILVERSCT" && ExtensionOf(request.FileName) == "bin" &&
+            // Silver binary sections refer to their decoded previews by one-based index.
+            const bool silverPreview = request.FormatId == "SILVERSCT" || request.FormatId == "SILVERANM" ||
+                                       request.FormatId == "SILVERS3D" || request.FormatId == "SILVERGBL" ||
+                                       request.FormatId == "SILVERPAK" || request.FormatId == "SILVERSPR" ||
+                                       request.FormatId == "SILVERENG" || request.FormatId == "SILVERSMG" ||
+                                       request.FormatId == "SILVERBITMAP" || request.FormatId == "SHELLLINK";
+            const bool decoded = silverPreview && ExtensionOf(request.FileName) == "bin" &&
                                  info.DataX > 0 && info.DataX <= archive->GetEntryCount();
             const auto previewIndex = decoded ? info.DataX - 1 : request.Entry;
             const auto previewInfo = decoded ? archive->GetEntry(previewIndex) : info;
             const auto &previewName = decoded ? previewInfo.Name : request.FileName;
             const std::string extension = ExtensionOf(previewName);
-            std::size_t limit = TEXT_EXTENSIONS.contains(extension) ? _textLimit.load() : HEX_BYTES;
+            const auto mediaPath = request.FormatId == "OGGMEDIA" && request.Entry == 0 && info.DataX != 0
+                                       ? request.Source->GetPath() : std::filesystem::path();
+            const bool text = TEXT_EXTENSIONS.contains(extension) || request.FormatId == "PLAINTEXT";
+            std::size_t limit = text ? _textLimit.load() : HEX_BYTES;
             if (extension == "tga" || extension == "dds" || extension == "obj" || extension == "gltf" || IsOutrageExtension(extension) || IMAGE_FILE_EXTENSIONS.contains(extension) || HasTextureExtension(request.FileName))
             {
                 limit = _imageLimit.load();
             }
-            else if (AUDIO_EXTENSIONS.contains(extension))
+            else if (AUDIO_EXTENSIONS.contains(extension) || extension == "ogv")
             {
                 limit = MAX_AUDIO_BYTES;
             }
+            if (!mediaPath.empty())
+                limit = FILE_TYPE_HEAD_BYTES;
             // read at most `limit` bytes: a sink that says no ends the extraction early
             std::vector<std::byte> bytes;
             archive->Extract(previewIndex, [&](std::span<const std::byte> piece) {
@@ -667,7 +677,15 @@ void PreviewWorker::Run(const std::stop_token &stop)
             {
                 context.RigTexture = MakeRigTextureResolver(*request.Source, rigTextures);
             }
-            result = Prepare(previewName, request.FormatId, bytes, previewInfo.Size, context);
+            if (!mediaPath.empty())
+            {
+                result.Kind = info.DataX == 1 ? PreviewKind::VIDEO : PreviewKind::AUDIO;
+                result.Extension = extension;
+                result.EntrySize = info.Size;
+                result.MediaPath = mediaPath;
+            }
+            else
+                result = Prepare(previewName, request.FormatId, bytes, previewInfo.Size, context);
             if (decoded)
             {
                 result.EntrySize = info.Size;

@@ -851,6 +851,21 @@ Pilote : %1, %2 formats
         <translation>Aperçu (entrées, visionneuse, inspecteur)</translation>
     </message>
     <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="491" />
+        <source>&amp;Reset Layout</source>
+        <translation>Réinitialiser la disposition</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="496" />
+        <source>&amp;Dock Panels</source>
+        <translation>Ancrer les panneaux</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="549" />
+        <source>Dock Viewer</source>
+        <translation>Ancrer la visionneuse</translation>
+    </message>
+    <message>
         <location filename="../src/Ui/MainWindow.cpp" line="518" />
         <source>All supported formats (%1)</source>
         <translation>Tous les formats pris en charge (%1)</translation>

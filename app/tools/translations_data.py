@@ -267,6 +267,9 @@ TRANSLATIONS = {
     "Console": ("Consola", "Console", "Console", "Konsole", "Konsola", "Консоль", "控制台", "コンソール", "وحدة التحكم", "מסוף"),
     "Jobs": ("Tareas", "Attività", "Tâches", "Aufgaben", "Zadania", "Задачи", "任务", "ジョブ", "المهام", "משימות"),
     "Workspace": ("Espacio de trabajo", "Area di lavoro", "Espace de travail", "Arbeitsbereich", "Obszar roboczy", "Рабочая область", "工作区", "ワークスペース", "مساحة العمل", "סביבת עבודה"),
+    "Reset Layout": ("Restablecer disposición", "Ripristina disposizione", "Réinitialiser la disposition", "Layout zurücksetzen", "Przywróć domyślny układ", "Сбросить расположение панелей", "重置布局", "レイアウトをリセット", "إعادة ضبط التخطيط", "איפוס פריסה"),
+    "Dock Panels": ("Acoplar paneles", "Aggancia pannelli", "Ancrer les panneaux", "Bereiche andocken", "Zadokuj panele", "Закрепить панели", "停靠面板", "パネルをドッキング", "إرساء اللوحات", "עיגון חלוניות"),
+    "Dock Viewer": ("Acoplar visor", "Aggancia visualizzatore", "Ancrer la visionneuse", "Betrachter andocken", "Zadokuj podgląd", "Закрепить просмотр", "停靠查看器", "ビューアーをドッキング", "إرساء العارض", "עיגון המציג"),
     "Default": ("Predeterminado", "Predefinito", "Par défaut", "Standard", "Domyślny", "По умолчанию", "默认", "既定", "الافتراضي", "ברירת מחדל"),
     "Browse (folders and entries)": (
         "Examinar (carpetas y entradas)", "Esplora (cartelle e voci)", "Parcourir (dossiers et entrées)", "Durchsuchen (Ordner und Einträge)", "Przeglądanie (foldery i pozycje)", "Обзор (папки и записи)",
@@ -453,6 +456,9 @@ TRANSLATIONS = {
 }
 
 PT_BR = {
+    "Reset Layout": "&Restaurar layout",
+    "Dock Panels": "&Acoplar painéis",
+    "Dock Viewer": "Acoplar visualizador",
     "Looks for files embedded in any file by their signatures (images, sounds, archives...).": "Procura arquivos embutidos em qualquer arquivo pelas suas assinaturas (imagens, sons, pacotes...).",
     "Looks for files embedded in any file by their signatures (images, sounds, videos, archives...).": "Procura arquivos embutidos em qualquer arquivo pelas suas assinaturas (imagens, sons, vídeos, pacotes...).",
     "Leave out the formats that give many false positives": "Omitir os formatos que dão muitos falsos positivos",

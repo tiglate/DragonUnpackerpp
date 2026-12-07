@@ -50,6 +50,13 @@ set_tests_properties(unit PROPERTIES
 
 # Smoke tests of the application itself, without a display (Qt's offscreen platform).
 set(APP_ENV "DUP_PLUGIN=${PLUGIN_DEFAULT};QT_QPA_PLATFORM=offscreen")
+if (BUILD_TESTING)
+    target_sources(dragonunpacker PRIVATE test_dock_layout.cpp)
+    target_compile_definitions(dragonunpacker PRIVATE DUP_TEST_DOCK_LAYOUT)
+    add_test(NAME ui_dock_layout
+             COMMAND dragonunpacker --settings=${CMAKE_CURRENT_BINARY_DIR}/ui_dock_layout.ini --test-dock-layout --quit)
+    set_tests_properties(ui_dock_layout PROPERTIES ENVIRONMENT "${APP_ENV}" TIMEOUT 60)
+endif ()
 add_test(NAME ui_extract_all
          COMMAND dragonunpacker --settings=${CMAKE_CURRENT_BINARY_DIR}/ui_settings.ini --open=${FIXTURES_DIR}/dups.wad
                  --extract-all=${CMAKE_CURRENT_BINARY_DIR}/ui_out --quit)

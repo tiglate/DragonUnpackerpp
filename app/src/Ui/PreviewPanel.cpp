@@ -21,6 +21,7 @@
 #include <QStackedWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QVideoWidget>
 
 namespace Dup::Ui
 {
@@ -35,7 +36,7 @@ auto FormatTime(qint64 milliseconds) -> QString
 
 PreviewPanel::PreviewPanel(QWidget *parent)
     : QWidget(parent), _pages(new QStackedWidget(this)), _imagePage(new QWidget(this)), _image(new ImageViewer(_imagePage)), _mesh(new MeshViewer(this)), _model(new ModelViewer(this)), _rig(new RigViewer(this)), _text(new QPlainTextEdit(this)),
-      _message(new QLabel(this)), _audioPage(new QWidget(this)), _audioInfo(new QLabel(_audioPage)), _playButton(new QPushButton(tr("Play"), _audioPage)),
+      _message(new QLabel(this)), _audioPage(new QWidget(this)), _audioInfo(new QLabel(_audioPage)), _video(new QVideoWidget(_audioPage)), _playButton(new QPushButton(tr("Play"), _audioPage)),
       _position(new QSlider(Qt::Horizontal, _audioPage)), _player(new QMediaPlayer(this)), _output(new QAudioOutput(this)), _note(new QLabel(this))
 {
     auto *layout = new QVBoxLayout(this);
@@ -57,11 +58,11 @@ PreviewPanel::PreviewPanel(QWidget *parent)
     _message->setWordWrap(true);
 
     auto *audioLayout = new QVBoxLayout(_audioPage);
-    audioLayout->addStretch(1);
+    audioLayout->addWidget(_video, 1);
+    _video->hide();
     audioLayout->addWidget(_audioInfo, 0, Qt::AlignHCenter);
     audioLayout->addWidget(_position);
     audioLayout->addWidget(_playButton, 0, Qt::AlignHCenter);
-    audioLayout->addStretch(1);
 
     _pages->addWidget(_message);
     auto *imageLayout = new QVBoxLayout(_imagePage);
@@ -93,6 +94,7 @@ PreviewPanel::PreviewPanel(QWidget *parent)
     _pages->addWidget(_audioPage);
 
     _player->setAudioOutput(_output);
+    _player->setVideoOutput(_video);
     connect(_playButton, &QPushButton::clicked, this, [this] {
         if (_player->playbackState() == QMediaPlayer::PlayingState)
         {
@@ -116,27 +118,27 @@ PreviewPanel::PreviewPanel(QWidget *parent)
     });
     connect(_position, &QSlider::sliderMoved, this, [this](int value) { _player->setPosition(value); });
     connect(_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString &text) {
-        _audioInfo->setText(tr("Cannot play this sound: %1").arg(text));
+        _audioInfo->setText(_video->isVisible() ? text : tr("Cannot play this sound: %1").arg(text));
     });
     ShowMessage(tr("Select an entry to preview it"));
 }
 
 PreviewPanel::~PreviewPanel()
 {
-    StopAudio();
+    StopMedia();
 }
 
-void PreviewPanel::StopAudio()
+void PreviewPanel::StopMedia()
 {
     // Qt's GStreamer backend reports a GLib-GObject-CRITICAL (g_object_unref on a null object) when the source of a player
-    // that has none is cleared, and this runs for every entry that is previewed: only touch the player once it has a sound
-    if (!_audioLoaded)
+    // that has none is cleared, and this runs for every entry that is previewed: only touch it when it has a source
+    if (!_mediaLoaded)
     {
         return;
     }
-    _audioLoaded = false;
+    _mediaLoaded = false;
     _player->stop();
-    _player->setSourceDevice(nullptr);
+    _player->setSource({});
     if (_audioBuffer.isOpen())
     {
         _audioBuffer.close();
@@ -145,7 +147,7 @@ void PreviewPanel::StopAudio()
 
 void PreviewPanel::ShowMessage(const QString &text)
 {
-    StopAudio();
+    StopMedia();
     _message->setText(text);
     _pages->setCurrentWidget(_message);
     _note->hide();
@@ -153,16 +155,27 @@ void PreviewPanel::ShowMessage(const QString &text)
     emit DescriptionChanged(_description);
 }
 
-void PreviewPanel::ShowAudio(const Core::PreviewResult &result)
+void PreviewPanel::ShowMedia(const Core::PreviewResult &result)
 {
-    StopAudio();
-    _audioBytes = QByteArray(reinterpret_cast<const char *>(result.Bytes.data()), static_cast<qsizetype>(result.Bytes.size()));
-    _audioBuffer.setData(_audioBytes);
-    _audioBuffer.open(QIODevice::ReadOnly);
-    _player->setSourceDevice(&_audioBuffer, QUrl("file:///preview." + QString::fromStdString(result.Extension)));
-    _audioLoaded = true;
+    StopMedia();
+    const bool video = result.Kind == Core::PreviewKind::VIDEO;
+    _video->setVisible(video);
+    _audioPage->layout()->setAlignment(video ? Qt::Alignment{} : Qt::AlignVCenter);
+    if (result.MediaPath.empty())
+    {
+        _audioBuffer.setData(QByteArray(reinterpret_cast<const char *>(result.Bytes.data()), static_cast<qsizetype>(result.Bytes.size())));
+        _audioBuffer.open(QIODevice::ReadOnly);
+        _player->setSourceDevice(&_audioBuffer, QUrl("file:///preview." + QString::fromStdString(result.Extension)));
+    }
+    else
+    {
+        const auto path = std::filesystem::absolute(result.MediaPath).u8string();
+        _player->setSource(QUrl::fromLocalFile(QString::fromUtf8(reinterpret_cast<const char *>(path.data()), path.size())));
+    }
+    _mediaLoaded = true;
     _position->setValue(0);
-    _audioInfo->setText(tr("Sound (%1, %2)").arg(QString::fromStdString(result.Extension).toUpper(), QString::number(result.Bytes.size() / 1024) + " KB"));
+    const auto extension = QString::fromStdString(result.Extension).toUpper();
+    _audioInfo->setText(video ? extension : tr("Sound (%1, %2)").arg(extension, QString::number(result.EntrySize / 1024) + " KB"));
     _pages->setCurrentWidget(_audioPage);
 }
 
@@ -172,7 +185,7 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
     switch (result.Kind)
     {
     case Core::PreviewKind::IMAGE: {
-        StopAudio();
+        StopMedia();
         const QImage image(result.Image.Rgba.data(), static_cast<int>(result.Image.Width), static_cast<int>(result.Image.Height),
                            static_cast<qsizetype>(result.Image.Width) * 4, QImage::Format_RGBA8888);
         _image->ShowImage(image.copy());
@@ -181,7 +194,7 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
         break;
     }
     case Core::PreviewKind::IMAGE_FILE: {
-        StopAudio();
+        StopMedia();
         QImage image;
         if (image.loadFromData(reinterpret_cast<const uchar *>(result.Bytes.data()), static_cast<int>(result.Bytes.size()), result.Extension.c_str()))
         {
@@ -197,13 +210,13 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
         break;
     }
     case Core::PreviewKind::MESH:
-        StopAudio();
+        StopMedia();
         _mesh->SetMesh(result.Geometry);
         _pages->setCurrentWidget(_mesh);
         _description = _mesh->GetDescription();
         break;
     case Core::PreviewKind::MODEL:
-        StopAudio();
+        StopMedia();
         _model->SetScene(result.Scene);
         if (_modelPose)
         {
@@ -213,7 +226,7 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
         _description = _model->GetDescription();
         break;
     case Core::PreviewKind::RIG:
-        StopAudio();
+        StopMedia();
         _rig->SetScene(result.Rig, result.RigTextures);
         if (_modelAnimation)
         {
@@ -227,20 +240,24 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
         _description = _rig->GetDescription();
         break;
     case Core::PreviewKind::TEXT:
-        StopAudio();
+        StopMedia();
         _text->setPlainText(QString::fromUtf8(result.Text.data(), static_cast<qsizetype>(result.Text.size())));
         _pages->setCurrentWidget(_text);
         _description = tr("Text");
         break;
     case Core::PreviewKind::HEX:
-        StopAudio();
+        StopMedia();
         _text->setPlainText(QString::fromStdString(result.Text));
         _pages->setCurrentWidget(_text);
         _description = tr("Hex dump");
         break;
     case Core::PreviewKind::AUDIO:
-        ShowAudio(result);
+        ShowMedia(result);
         _description = tr("Sound");
+        break;
+    case Core::PreviewKind::VIDEO:
+        ShowMedia(result);
+        _description = QString::fromStdString(result.Extension).toUpper();
         break;
     case Core::PreviewKind::ERROR_MESSAGE:
         ShowMessage(tr("Cannot preview: %1").arg(QString::fromStdString(result.Message)));
