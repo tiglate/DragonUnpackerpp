@@ -111,8 +111,9 @@ class SilverSmgArchive : public Archive
         Add("animation.txt", 0, _info.size());
         Add("frames.csv", 0, _table.size());
         const int64_t firstPreview = Count() + 1;
+        const int64_t previewSize = TgaHeaderSize + PaletteSize + static_cast<int64_t>(_width) * _height;
         for (size_t i = 0; i < _frames.size(); ++i)
-            Add("frames/" + FrameName(i, i == primaryFrames) + ".tga", 0, TgaHeaderSize + PaletteSize + _width * _height);
+            Add("frames/" + FrameName(i, i == primaryFrames) + ".tga", 0, previewSize);
         Add("chunks/header.bin", 0, HeaderSize, 1);
         for (size_t i = 0; i < _frames.size(); ++i)
         {
