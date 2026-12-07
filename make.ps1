@@ -331,6 +331,7 @@ function Do-TestDriver {
         Invoke-Python "fuzz.py" @($plugin, $Cli, $fx, "40") | Select-Object -Last 3 | ForEach-Object { Write-Host $_ }
         Invoke-Python "verify_roms.py" @($plugin, $Cli) | Select-Object -Last 1 | ForEach-Object { Write-Host $_ }
         Invoke-Python "verify_requiem.py" @($plugin, $Cli, $fx) | ForEach-Object { Write-Host $_ }
+        Invoke-Python "test_silver.py" @($plugin, $Cli) | ForEach-Object { Write-Host $_ }
         Invoke-Python "verify_lzo.py" @($plugin, $Cli) | Select-Object -Last 3 | ForEach-Object { Write-Host $_ }
         Invoke-Python "verify_lzma.py" @($plugin, $Cli) | Select-Object -Last 3 | ForEach-Object { Write-Host $_ }
 

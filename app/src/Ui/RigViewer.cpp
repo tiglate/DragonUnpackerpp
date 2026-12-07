@@ -4,6 +4,7 @@
 
 #include "Ui/RigViewer.h"
 
+#include "Ui/MeshViewer.h"
 #include "Ui/ViewNavigation.h"
 
 #include <QComboBox>
@@ -281,6 +282,10 @@ auto RigViewer::GetDescription() const -> QString
     if (_scene == nullptr)
     {
         return {};
+    }
+    if (_scene->Static)
+    {
+        return MeshViewer::tr("Mesh: %1 vertices, %2 triangles").arg(_scene->JointOf.size()).arg(_scene->Indices.size() / 3);
     }
     return tr("Model: %1 limbs, %2 triangles, %3 animations").arg(_scene->Parent.size()).arg(_scene->Indices.size() / 3).arg(_scene->Animations.size());
 }

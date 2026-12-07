@@ -20,6 +20,28 @@ namespace
 {
 constexpr std::size_t MAX_BUFFER_BYTES = 256U * 1024 * 1024;
 constexpr std::size_t MAX_JOINTS = 255;
+constexpr std::size_t MAX_STATIC_VERTICES = 400'000;
+constexpr std::size_t MAX_STATIC_INDICES = 400'000 * 3;
+
+auto IndexOf(const JsonValue *value, std::size_t size) -> std::optional<std::size_t>
+{
+    const double n = value != nullptr ? value->NumberOr(-1) : -1;
+    if (n < 0 || n >= static_cast<double>(size) || std::floor(n) != n)
+    {
+        return std::nullopt;
+    }
+    return static_cast<std::size_t>(n);
+}
+
+auto Item(const JsonValue *array, const JsonValue *index) -> const JsonValue *
+{
+    if (array == nullptr)
+    {
+        return nullptr;
+    }
+    const auto i = IndexOf(index, array->Items.size());
+    return i ? &array->Items[*i] : nullptr;
+}
 
 auto DecodeBase64(std::string_view text) -> std::optional<std::vector<std::uint8_t>>
 {
@@ -93,6 +115,7 @@ struct AccessorData
     std::vector<double> Values;
     std::size_t Count{0};
     std::size_t Width{0};
+    int Component{0};
 };
 
 class Document
@@ -102,7 +125,7 @@ class Document
     {
     }
 
-    auto Read(int index) const -> std::optional<AccessorData>
+    auto Read(int index, std::size_t maxCount = 50'000'000) const -> std::optional<AccessorData>
     {
         const auto *accessors = _root.Find("accessors");
         const auto *views = _root.Find("bufferViews");
@@ -111,39 +134,41 @@ class Document
             return std::nullopt;
         }
         const auto &accessor = accessors->Items[static_cast<std::size_t>(index)];
-        const auto *view = accessor.Find("bufferView");
-        const auto *component = accessor.Find("componentType");
-        const auto *count = accessor.Find("count");
+        const auto view = IndexOf(accessor.Find("bufferView"), views->Items.size());
+        const auto component = IndexOf(accessor.Find("componentType"), 5127);
+        const auto count = IndexOf(accessor.Find("count"), maxCount + 1);
         const auto *type = accessor.Find("type");
-        if (view == nullptr || component == nullptr || count == nullptr || type == nullptr || !view->IsNumber() || view->Number < 0 ||
-            static_cast<std::size_t>(view->Number) >= views->Items.size())
+        if (!view || !component || !count || type == nullptr || accessor.Find("sparse") != nullptr)
         {
             return std::nullopt;
         }
         static const std::map<std::string, std::size_t> widths{{"SCALAR", 1}, {"VEC2", 2}, {"VEC3", 3}, {"VEC4", 4}};
         const auto width = widths.find(type->TextOr({}));
         std::size_t size = 0;
-        switch (static_cast<int>(component->NumberOr(0)))
+        switch (*component)
         {
         case 5126: case 5125: size = 4; break;
         case 5123: size = 2; break;
         case 5121: size = 1; break;
         default: return std::nullopt;
         }
-        if (width == widths.end() || count->Number < 0 || count->Number > 50'000'000)
+        if (width == widths.end())
         {
             return std::nullopt;
         }
-        const auto &bufferView = views->Items[static_cast<std::size_t>(view->Number)];
-        const auto offset = static_cast<std::size_t>(bufferView.Find("byteOffset") ? bufferView.Find("byteOffset")->NumberOr(0) : 0) +
-                            static_cast<std::size_t>(accessor.Find("byteOffset") ? accessor.Find("byteOffset")->NumberOr(0) : 0);
-        const auto stride = bufferView.Find("byteStride") ? static_cast<std::size_t>(bufferView.Find("byteStride")->NumberOr(0)) : 0;
+        const auto &bufferView = views->Items[*view];
+        const auto bytes = View(static_cast<int>(*view));
+        const auto *offsetField = accessor.Find("byteOffset");
+        const auto offset = offsetField ? IndexOf(offsetField, bytes.size() + 1) : std::optional<std::size_t>(0);
         const std::size_t element = width->second * size;
-        const std::size_t step = stride != 0 ? stride : element;
+        const auto *stride = bufferView.Find("byteStride");
+        const auto step = stride ? IndexOf(stride, 253) : std::optional<std::size_t>(element);
         AccessorData data;
-        data.Count = static_cast<std::size_t>(count->Number);
+        data.Count = *count;
         data.Width = width->second;
-        if (data.Count != 0 && offset + (data.Count - 1) * step + element > _buffer.size())
+        data.Component = static_cast<int>(*component);
+        if (!offset || !step || *step < element ||
+            (data.Count != 0 && (element > bytes.size() - *offset || data.Count - 1 > (bytes.size() - *offset - element) / *step)))
         {
             return std::nullopt;
         }
@@ -152,8 +177,8 @@ class Document
         {
             for (std::size_t c = 0; c < data.Width; ++c)
             {
-                const std::uint8_t *p = &_buffer[offset + i * step + c * size];
-                switch (static_cast<int>(component->Number))
+                const auto *p = reinterpret_cast<const std::uint8_t *>(bytes.data()) + *offset + i * *step + c * size;
+                switch (*component)
                 {
                 case 5126: {
                     float f;
@@ -184,13 +209,15 @@ class Document
             return {};
         }
         const auto &view = views->Items[static_cast<std::size_t>(index)];
-        const double offset = view.Find("byteOffset") ? view.Find("byteOffset")->NumberOr(0) : 0;
-        const double length = view.Find("byteLength") ? view.Find("byteLength")->NumberOr(-1) : -1;
-        if (offset < 0 || length < 0 || offset + length > static_cast<double>(_buffer.size()))
+        const auto *start = view.Find("byteOffset");
+        const auto offset = start ? IndexOf(start, _buffer.size() + 1) : std::optional<std::size_t>(0);
+        const auto length = IndexOf(view.Find("byteLength"), _buffer.size() + 1);
+        const auto *buffer = view.Find("buffer");
+        if (!offset || !length || *length > _buffer.size() - *offset || (buffer != nullptr && !IndexOf(buffer, 1)))
         {
             return {};
         }
-        return {reinterpret_cast<const std::byte *>(_buffer.data()) + static_cast<std::size_t>(offset), static_cast<std::size_t>(length)};
+        return std::as_bytes(std::span(_buffer)).subspan(*offset, *length);
     }
 
   private:
@@ -263,6 +290,249 @@ auto Locate(const RigTrack &track, double t) -> Segment
     const double span = static_cast<double>(times[b]) - times[a];
     return {a, b, span > 0 ? (t - times[a]) / span : 0.0};
 }
+void FrameScene(RigScene &scene)
+{
+    // size of the model, from its rest pose
+    const auto rest = EvaluateRig(scene, -1, 0);
+    const double infinity = std::numeric_limits<double>::infinity();
+    double lo[3] = {infinity, infinity, infinity};
+    double hi[3] = {-infinity, -infinity, -infinity};
+    for (std::size_t v = 0; v < scene.JointOf.size(); ++v)
+    {
+        const auto &joint = rest[scene.JointOf[v]];
+        const auto p = Rotate(joint.R, {scene.Positions[v * 3], scene.Positions[v * 3 + 1], scene.Positions[v * 3 + 2]});
+        for (int c = 0; c < 3; ++c)
+        {
+            const double w = p[static_cast<std::size_t>(c)] + joint.O[static_cast<std::size_t>(c)];
+            lo[c] = std::min(lo[c], w);
+            hi[c] = std::max(hi[c], w);
+        }
+    }
+    double radius = 0;
+    for (int c = 0; c < 3; ++c)
+    {
+        scene.Center[static_cast<std::size_t>(c)] = (lo[c] + hi[c]) / 2;
+        radius = std::max(radius, (hi[c] - lo[c]) / 2);
+    }
+    scene.Radius = radius > 0 && std::isfinite(radius) ? radius : 1.0;
+}
+
+auto NodePose(const JsonValue &node) -> std::optional<RigJointPose>
+{
+    RigJointPose pose;
+    const auto read = [&node](const char *name, auto &values) {
+        const auto *field = node.Find(name);
+        if (field == nullptr)
+        {
+            return true;
+        }
+        if (field->Items.size() != values.size() ||
+            !std::ranges::all_of(field->Items, [](const JsonValue &v) { return v.IsNumber() && std::isfinite(v.Number); }))
+        {
+            return false;
+        }
+        std::ranges::transform(field->Items, values.begin(), &JsonValue::Number);
+        return true;
+    };
+    if (node.Find("matrix") != nullptr)
+    {
+        std::array<double, 16> matrix;
+        if (!read("matrix", matrix) || matrix[3] != 0 || matrix[7] != 0 || matrix[11] != 0 || matrix[15] != 1)
+        {
+            return std::nullopt;
+        }
+        pose.R = {matrix[0], matrix[4], matrix[8], matrix[1], matrix[5], matrix[9], matrix[2], matrix[6], matrix[10]};
+        pose.O = {matrix[12], matrix[13], matrix[14]};
+        return pose;
+    }
+    std::array<double, 4> rotation{0, 0, 0, 1};
+    std::array<double, 3> scale{1, 1, 1};
+    if (!read("translation", pose.O) || !read("rotation", rotation) || !read("scale", scale))
+    {
+        return std::nullopt;
+    }
+    pose.R = ToMatrix(rotation);
+    for (std::size_t i = 0; i < pose.R.size(); ++i)
+    {
+        pose.R[i] *= scale[i % 3];
+    }
+    return pose;
+}
+
+auto ReadTexture(const Document &document, const JsonValue &image) -> std::shared_ptr<const DecodedImage>
+{
+    std::optional<DecodedImage> decoded;
+    constexpr std::string_view PREFIX = "data:image/png;base64,";
+    if (const auto *uri = image.Find("uri"); uri != nullptr && uri->Text.starts_with(PREFIX))
+    {
+        if (auto bytes = DecodeBase64(std::string_view(uri->Text).substr(PREFIX.size())))
+        {
+            decoded = DecodePng(std::as_bytes(std::span(*bytes)));
+        }
+    }
+    else if (const auto view = IndexOf(image.Find("bufferView"), std::numeric_limits<int>::max()))
+    {
+        decoded = DecodePng(document.View(static_cast<int>(*view)));
+    }
+    return decoded ? std::make_shared<const DecodedImage>(std::move(*decoded)) : nullptr;
+}
+
+auto ReadStaticScene(const JsonValue &root, const Document &document, const JsonValue &nodes, const JsonValue &meshes)
+    -> std::optional<RigScene>
+{
+    const auto *scenes = root.Find("scenes");
+    const auto *sceneIndex = root.Find("scene");
+    const auto *active = sceneIndex != nullptr ? Item(scenes, sceneIndex) :
+                         (scenes != nullptr && !scenes->Items.empty() ? &scenes->Items.front() : nullptr);
+    const auto *roots = active != nullptr ? active->Find("nodes") : nullptr;
+    if (roots == nullptr)
+    {
+        return std::nullopt;
+    }
+
+    RigScene scene;
+    scene.Static = true;
+    scene.Parent = {-1};
+    scene.RestTranslation = {{0, 0, 0}};
+    scene.RestRotation = {{0, 0, 0, 1}};
+    std::map<const JsonValue *, std::shared_ptr<const DecodedImage>> pictures;
+    std::vector<std::pair<const JsonValue *, RigJointPose>> pending;
+    for (const auto &index : roots->Items)
+    {
+        pending.emplace_back(&index, RigJointPose{});
+    }
+    std::vector<bool> visited(nodes.Items.size());
+    while (!pending.empty())
+    {
+        const auto [index, parent] = pending.back();
+        pending.pop_back();
+        const auto current = IndexOf(index, nodes.Items.size());
+        if (!current || visited[*current])
+        {
+            return std::nullopt;
+        }
+        visited[*current] = true;
+        const auto &node = nodes.Items[*current];
+        const auto local = NodePose(node);
+        if (!local)
+        {
+            return std::nullopt;
+        }
+        auto translation = Rotate(parent.R, local->O);
+        for (std::size_t axis = 0; axis < translation.size(); ++axis)
+        {
+            translation[axis] += parent.O[axis];
+        }
+        const RigJointPose pose{Multiply(parent.R, local->R), translation};
+        if (const auto *children = node.Find("children"))
+        {
+            for (const auto &child : children->Items)
+            {
+                pending.emplace_back(&child, pose);
+            }
+        }
+        if (node.Find("mesh") == nullptr)
+        {
+            continue;
+        }
+        const auto *mesh = Item(&meshes, node.Find("mesh"));
+        const auto *primitives = mesh != nullptr ? mesh->Find("primitives") : nullptr;
+        if (primitives == nullptr)
+        {
+            return std::nullopt;
+        }
+        for (const auto &primitive : primitives->Items)
+        {
+            const auto *mode = primitive.Find("mode");
+            const auto *attributes = primitive.Find("attributes");
+            if ((mode != nullptr && mode->NumberOr(-1) != 4) || attributes == nullptr)
+            {
+                return std::nullopt;
+            }
+            const auto read = [&document](const JsonValue *accessor, std::size_t limit) -> std::optional<AccessorData> {
+                const auto number = IndexOf(accessor, std::numeric_limits<int>::max());
+                return number ? document.Read(static_cast<int>(*number), limit) : std::nullopt;
+            };
+            const auto positions = read(attributes->Find("POSITION"), MAX_STATIC_VERTICES - scene.JointOf.size());
+            if (!positions || positions->Width != 3 || positions->Component != 5126 || positions->Count == 0)
+            {
+                return std::nullopt;
+            }
+            const auto *indexAccessor = primitive.Find("indices");
+            const auto indices = read(indexAccessor, MAX_STATIC_INDICES - scene.Indices.size());
+            if (indexAccessor != nullptr && (!indices || indices->Width != 1 || indices->Component == 5126))
+            {
+                return std::nullopt;
+            }
+            const std::size_t count = indices ? indices->Count : positions->Count;
+            if (count == 0 || count % 3 != 0 || count > MAX_STATIC_INDICES - scene.Indices.size())
+            {
+                return std::nullopt;
+            }
+
+            const auto base = scene.JointOf.size();
+            RigPart part;
+            part.FirstIndex = scene.Indices.size();
+            part.IndexCount = count;
+            for (std::size_t i = 0; i < count; ++i)
+            {
+                const auto indexValue = indices ? static_cast<std::size_t>(indices->Values[i]) : i;
+                if (indexValue >= positions->Count)
+                {
+                    return std::nullopt;
+                }
+                scene.Indices.push_back(static_cast<std::uint32_t>(base + indexValue));
+            }
+
+            for (std::size_t i = 0; i < positions->Count; ++i)
+            {
+                const auto *p = positions->Values.data() + i * 3;
+                const auto world = Rotate(pose.R, {p[0], p[1], p[2]});
+                for (std::size_t axis = 0; axis < world.size(); ++axis)
+                {
+                    const double v = world[axis] + pose.O[axis];
+                    if (!std::isfinite(v) || std::abs(v) > std::numeric_limits<float>::max())
+                    {
+                        return std::nullopt;
+                    }
+                    scene.Positions.push_back(static_cast<float>(v));
+                }
+            }
+            scene.JointOf.resize(base + positions->Count, 0);
+            scene.Uvs.resize(scene.JointOf.size() * 2, 0);
+            const auto uvs = read(attributes->Find("TEXCOORD_0"), positions->Count);
+            if (uvs && uvs->Width == 2 && uvs->Count == positions->Count && uvs->Component == 5126 &&
+                std::ranges::all_of(uvs->Values, [](double v) { return std::isfinite(v) && std::abs(v) <= 1e9; }))
+            {
+                std::ranges::copy(uvs->Values, scene.Uvs.begin() + base * 2);
+                const auto *material = Item(root.Find("materials"), primitive.Find("material"));
+                const auto *pbr = material != nullptr ? material->Find("pbrMetallicRoughness") : nullptr;
+                const auto *sampler = pbr != nullptr ? pbr->Find("baseColorTexture") : nullptr;
+                const auto *coord = sampler != nullptr ? sampler->Find("texCoord") : nullptr;
+                const auto *texture = sampler != nullptr && (coord == nullptr || coord->NumberOr(-1) == 0) ?
+                    Item(root.Find("textures"), sampler->Find("index")) : nullptr;
+                const auto *image = texture != nullptr ? Item(root.Find("images"), texture->Find("source")) : nullptr;
+                if (image != nullptr)
+                {
+                    const auto [picture, inserted] = pictures.try_emplace(image);
+                    if (inserted)
+                    {
+                        picture->second = ReadTexture(document, *image);
+                    }
+                    part.Texture = picture->second;
+                }
+            }
+            scene.Parts.push_back(std::move(part));
+        }
+    }
+    if (scene.Indices.empty())
+    {
+        return std::nullopt;
+    }
+    FrameScene(scene);
+    return scene;
+}
+
 } // namespace
 
 auto ParseRigGltf(std::string_view text) -> std::optional<RigScene>
@@ -276,7 +546,7 @@ auto ParseRigGltf(std::string_view text) -> std::optional<RigScene>
     const auto *nodes = root->Find("nodes");
     const auto *skins = root->Find("skins");
     const auto *meshes = root->Find("meshes");
-    if (buffers == nullptr || nodes == nullptr || skins == nullptr || meshes == nullptr || buffers->Items.empty() || skins->Items.empty() || meshes->Items.empty())
+    if (buffers == nullptr || nodes == nullptr || meshes == nullptr || buffers->Items.empty() || meshes->Items.empty())
     {
         return std::nullopt;
     }
@@ -293,6 +563,11 @@ auto ParseRigGltf(std::string_view text) -> std::optional<RigScene>
         return std::nullopt;
     }
     const Document document(*root, std::move(*buffer));
+
+    if (skins == nullptr || skins->Items.empty())
+    {
+        return ReadStaticScene(*root, document, *nodes, *meshes);
+    }
 
     // the joints
     const auto *jointList = skins->Items[0].Find("joints");
@@ -526,28 +801,7 @@ auto ParseRigGltf(std::string_view text) -> std::optional<RigScene>
         }
     }
 
-    // size of the model, from its rest pose
-    const auto rest = EvaluateRig(scene, -1, 0);
-    double lo[3] = {1e30, 1e30, 1e30};
-    double hi[3] = {-1e30, -1e30, -1e30};
-    for (std::size_t v = 0; v < scene.JointOf.size(); ++v)
-    {
-        const auto &joint = rest[scene.JointOf[v]];
-        const auto p = Rotate(joint.R, {scene.Positions[v * 3], scene.Positions[v * 3 + 1], scene.Positions[v * 3 + 2]});
-        for (int c = 0; c < 3; ++c)
-        {
-            const double w = p[static_cast<std::size_t>(c)] + joint.O[static_cast<std::size_t>(c)];
-            lo[c] = std::min(lo[c], w);
-            hi[c] = std::max(hi[c], w);
-        }
-    }
-    double radius = 0;
-    for (int c = 0; c < 3; ++c)
-    {
-        scene.Center[static_cast<std::size_t>(c)] = (lo[c] + hi[c]) / 2;
-        radius = std::max(radius, (hi[c] - lo[c]) / 2);
-    }
-    scene.Radius = radius > 0 && std::isfinite(radius) ? radius : 1.0;
+    FrameScene(scene);
     return scene;
 }
 

@@ -39,12 +39,11 @@ struct RigPart
     int ArtSlot{-1};  // slot of the art archive of the game (-1: none)
     double UvSize{1}; // texture coordinates times this are texels of the picture
     std::string Label;
+    std::shared_ptr<const DecodedImage> Texture; // embedded picture with normalized UVs
 };
 
-/// A mesh skinned rigidly to a skeleton of joints, and the animations of the joints: what the Requiem models and levels are
-/// converted to (glTF 2.0 with embedded data), and what this viewer reads of such a file. Vertices are in the space of their
-/// joint (every vertex belongs to one joint), one vertex per face corner. A model has one part (one picture), a level one
-/// per texture.
+/// A glTF scene with embedded data. Vertices of a skinned mesh are in joint space.
+/// Static scene transforms are baked into the vertices, which share an identity pose.
 struct RigScene
 {
     std::vector<RigPart> Parts; // cover Indices, in order
@@ -63,6 +62,7 @@ struct RigScene
     std::string Label;     // what the file calls the texture of the first part
     std::array<double, 3> Center{0, 0, 0}; // of the rest pose
     double Radius{1};
+    bool Static{false};
 };
 
 /// The joint transform of a pose: p_world = R p + O (R row major).
@@ -72,7 +72,7 @@ struct RigJointPose
     std::array<double, 3> O{0, 0, 0};
 };
 
-/// Reads the glTF text; nullopt when it is not a skinned mesh of the shape described above (or is inconsistent).
+/// Reads embedded glTF triangle meshes, including the rigid skins used by Requiem.
 [[nodiscard]] auto ParseRigGltf(std::string_view text) -> std::optional<RigScene>;
 
 /// The pose of every joint: animation -1 is the rest pose of the nodes, otherwise that animation at the time (seconds, clamped

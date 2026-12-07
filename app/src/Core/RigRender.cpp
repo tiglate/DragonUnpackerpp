@@ -124,14 +124,20 @@ auto RenderRig(const RigScene &scene, const std::vector<RigJointPose> &pose, con
 
     std::vector<float> depth(static_cast<std::size_t>(width) * height, -std::numeric_limits<float>::infinity());
     // a scene without parts (made by hand) is one part of every triangle
-    const std::vector<RigPart> whole{RigPart{0, scene.Indices.size(), scene.ArtSlot, scene.UvSize, scene.Label}};
+    const std::vector<RigPart> whole{RigPart{0, scene.Indices.size(), scene.ArtSlot, scene.UvSize, scene.Label, {}}};
     const auto &parts = scene.Parts.empty() ? whole : scene.Parts;
     for (std::size_t partIndex = 0; partIndex < parts.size(); ++partIndex)
     {
         const auto &part = parts[partIndex];
-        const DecodedImage *texture = partIndex < textures.size() ? textures[partIndex] : nullptr;
+        const DecodedImage *texture = part.Texture.get();
+        if (texture == nullptr && partIndex < textures.size())
+        {
+            texture = textures[partIndex];
+        }
         const bool textured = texture != nullptr && texture->Width > 0 && texture->Height > 0 &&
                               texture->Rgba.size() >= static_cast<std::size_t>(texture->Width) * texture->Height * 4;
+        const double uScale = part.Texture ? part.Texture->Width : part.UvSize;
+        const double vScale = part.Texture ? part.Texture->Height : part.UvSize;
         const std::size_t end = std::min(scene.Indices.size(), part.FirstIndex + part.IndexCount);
         for (std::size_t t = part.FirstIndex; t + 2 < end; t += 3)
         {
@@ -182,8 +188,8 @@ auto RenderRig(const RigScene &scene, const std::vector<RigJointPose> &pose, con
                     double r = 205, g = 205, bl = 215;
                     if (textured)
                     {
-                        const double u = (w0 * a.U + w1 * b.U + w2 * c.U) * part.UvSize;
-                        const double v = (w0 * a.V + w1 * b.V + w2 * c.V) * part.UvSize;
+                        const double u = (w0 * a.U + w1 * b.U + w2 * c.U) * uScale;
+                        const double v = (w0 * a.V + w1 * b.V + w2 * c.V) * vScale;
                         const auto tx = static_cast<std::int64_t>(std::floor(u)) % static_cast<std::int64_t>(texture->Width);
                         const auto ty = static_cast<std::int64_t>(std::floor(v)) % static_cast<std::int64_t>(texture->Height);
                         const auto *p = &texture->Rgba[(static_cast<std::size_t>(ty < 0 ? ty + texture->Height : ty) * texture->Width +

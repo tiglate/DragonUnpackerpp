@@ -5,6 +5,7 @@
 #   verify_lzo.py  LZO1X decoder vs the reference compressor (needs lzop)
 #   verify_lzma.py LZMA decoder vs liblzma (Python lzma module)
 #   zero_entries.py archives with 0 entries must open (unsigned loop bug)
+#   test_silver.py Silver model and script fixtures
 #   verify_real.py + unity_ref.py on the synthetic Unity bundles with serialized files
 # Optional (need Xvfb and real archives): run_real.sh, sweep.py
 set -e
@@ -21,6 +22,7 @@ python3 "$here/make_fixtures.py" "$out/fx"
 python3 "$here/fuzz.py" "$plugin" "$cli" "$out/fx" 40
 python3 "$here/verify_roms.py" "$plugin" "$cli" | tail -1
 python3 "$here/verify_requiem.py" "$plugin" "$cli" "$out/fx"
+python3 "$here/test_silver.py" "$plugin" "$cli"
 python3 "$here/verify_lzo.py" "$plugin" "$cli" | tail -3
 python3 "$here/verify_lzma.py" "$plugin" "$cli" | tail -3
 # objects of the serialized files of the bundles: the listing and the MD5 of every entry vs unity_ref.py

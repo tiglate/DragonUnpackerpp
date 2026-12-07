@@ -3,12 +3,14 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "Core/Json.h"
+#include "Core/PreviewWorker.h"
 #include "Core/RigModel.h"
 #include "Core/RigRender.h"
 #include "Dudi7/Driver.h"
 #include "TestSupport.h"
 
 #include <clocale>
+#include <span>
 
 using namespace Dup;
 using namespace Dup::Core;
@@ -60,6 +62,36 @@ void CheckFixtureScene(const RigScene &scene)
         found = true;
     }
     CHECK(found);
+}
+
+// One right triangle with all UVs on the bottom-right texel of a 2 x 3 PNG.
+// Its buffer also contains byte indices [2, 0, 1] and a spare out-of-range index.
+auto StaticGltf() -> std::string
+{
+    return R"({
+      "asset":{"version":"2.0"},"scene":1,"scenes":[{"nodes":[3]},{"nodes":[0]}],
+      "nodes":[{"translation":[10,20,0],"scale":[2,3,1],"children":[1,2]},
+               {"mesh":0,"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,2,0,0,1]},
+               {"mesh":0,"translation":[-2,0,0],"rotation":[0,0,1,0]},
+               {"mesh":99}],
+      "meshes":[{"primitives":[{"attributes":{"POSITION":0,"TEXCOORD_0":1},"material":0}]}],
+      "materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}],
+      "textures":[{"source":0}],
+      "images":[{"uri":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEUlEQVR4nGPgAAMGBPWBxwgACOcBp7psYT0AAAAASUVORK5CYII="}],
+      "buffers":[{"byteLength":138,"uri":"data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAEAAAAAAAABAPwAAYD8AAEA/AABgPwAAQD8AAGA/AgAB/4lQTkcNChoKAAAADUlIRFIAAAACAAAAAwgCAAAANohJ1gAAABFJREFUeJxj4AADBgT1gccIAAjnAae6bGE9AAAAAElFTkSuQmCC"}],
+      "bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":24},
+                     {"buffer":0,"byteOffset":60,"byteLength":4},{"buffer":0,"byteOffset":64,"byteLength":74}],
+      "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},
+                   {"bufferView":1,"componentType":5126,"count":3,"type":"VEC2"},
+                   {"bufferView":2,"componentType":5121,"count":3,"type":"SCALAR"}]
+    })";
+}
+
+auto Replace(std::string text, std::string_view from, std::string_view to) -> std::string
+{
+    const auto start = text.find(from);
+    REQUIRE(start != std::string::npos);
+    return text.replace(start, from.size(), to);
 }
 } // namespace
 
@@ -270,9 +302,91 @@ TEST_CASE("Rig: the pan of the camera moves the drawing by that many pixels")
     CHECK(after - before == 30);
 }
 
-TEST_CASE("Rig: files that are not a skinned model are refused")
+TEST_CASE("Rig: invalid glTF files are refused")
 {
     CHECK_FALSE(ParseRigGltf("not json").has_value());
     CHECK_FALSE(ParseRigGltf("{}").has_value());
     CHECK_FALSE(ParseRigGltf(R"({"buffers":[{"uri":"x.bin"}],"nodes":[],"skins":[],"meshes":[]})").has_value());
+}
+
+TEST_CASE("Static glTF previews embedded textures and applies the active scene's node transforms")
+{
+    const auto text = StaticGltf();
+    const auto bytes = std::as_bytes(std::span(text.data(), text.size()));
+    const auto preview = PreviewWorker::Prepare("silver.gltf", "SILVERCHR", bytes, text.size());
+    REQUIRE(preview.Kind == PreviewKind::RIG);
+    REQUIRE(preview.Rig != nullptr);
+    const auto &scene = *preview.Rig;
+    CHECK(scene.Static);
+    CHECK(scene.Animations.empty());
+    CHECK(scene.Indices == std::vector<std::uint32_t>{0, 1, 2, 3, 4, 5});
+    CHECK(scene.Positions == std::vector<float>{6, 20, 0, 2, 20, 0, 6, 14, 0, 14, 20, 0, 18, 20, 0, 14, 26, 0});
+    CHECK(scene.Center == std::array<double, 3>{10, 20, 0});
+    CHECK(scene.Radius == 8);
+    REQUIRE(scene.Parts.size() == 2);
+    REQUIRE(scene.Parts[0].Texture != nullptr);
+    CHECK(scene.Parts[0].Texture == scene.Parts[1].Texture);
+    CHECK(scene.Parts[0].Texture->Width == 2);
+    CHECK(scene.Parts[0].Texture->Height == 3);
+    RigCamera camera;
+    camera.Pitch = 0;
+    const auto frame = RenderRig(scene, EvaluateRig(scene, -1, 0), camera, 80, 80, {0, 0, 0}, nullptr);
+    const auto color = (45 * 80 + 20) * 4;
+    CHECK(frame.Rgba[color] == 240);
+    CHECK(frame.Rgba[color + 1] == 12);
+    CHECK(frame.Rgba[color + 2] == 50);
+}
+
+TEST_CASE("Static glTF accepts triangle indices and PNGs stored in buffer views")
+{
+    auto source = Replace(StaticGltf(), R"("attributes":{"POSITION":0)", R"("indices":2,"mode":4,"attributes":{"POSITION":0)");
+    source = Replace(source, R"("uri":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEUlEQVR4nGPgAAMGBPWBxwgACOcBp7psYT0AAAAASUVORK5CYII=")",
+                     R"("bufferView":3,"mimeType":"image/png")");
+    const auto scene = ParseRigGltf(source);
+    REQUIRE(scene.has_value());
+    CHECK(scene->Indices == std::vector<std::uint32_t>{2, 0, 1, 5, 3, 4});
+    REQUIRE(scene->Parts[0].Texture != nullptr);
+    CHECK(scene->Parts[0].Texture->Rgba[20] == 240);
+    CHECK_FALSE(ParseRigGltf(Replace(source, R"("bufferView":2,"componentType":5121)", R"("bufferView":2,"byteOffset":1,"componentType":5121)")).has_value());
+}
+
+TEST_CASE("Static glTF rejects malformed topology, transforms and accessors")
+{
+    const auto source = StaticGltf();
+    for (const auto &[from, to] : {
+             std::pair<std::string_view, std::string_view>{R"("scene":1)", R"("scene":7)"},
+             {R"("scene":1,)", ""},
+             {R"("children":[1,2])", R"("children":[0])"},
+             {R"("children":[1,2])", R"("children":[1,1])"},
+             {R"("children":[1,2])", R"("children":[1,2.5])"},
+             {R"("scale":[2,3,1])", R"("scale":[2,3,"x"])"},
+             {R"("matrix":[1,0,0,0,0,1,0,0,0,0,1,0,2,0,0,1])", R"("matrix":[1])"},
+             {R"("translation":[10,20,0])", R"("translation":[1e100,20,0])"},
+             {R"("nodes":[0])", R"("nodes":[])"},
+             {R"("mesh":0)", R"("mesh":-99)"},
+             {R"("attributes":{"POSITION":0)", R"("mode":1,"attributes":{"POSITION":0)"},
+             {R"("attributes":{"POSITION":0)", R"("indices":1,"attributes":{"POSITION":0)"},
+             {R"("attributes":{"POSITION":0)", R"("indices":99,"attributes":{"POSITION":0)"},
+             {R"("POSITION":0)", R"("POSITION":1)"},
+             {R"("byteLength":36)", R"("byteLength":35)"},
+             {R"("byteLength":36)", R"("byteLength":36,"byteStride":4)"},
+             {R"("byteLength":36)", R"("byteLength":36,"byteOffset":-1)"},
+             {R"("bufferView":0,"componentType":5126,"count":3)", R"("bufferView":0,"componentType":5126,"count":2)"}})
+    {
+        CAPTURE(from);
+        CAPTURE(to);
+        CHECK_FALSE(ParseRigGltf(Replace(source, from, to)).has_value());
+    }
+}
+
+TEST_CASE("Static glTF shows geometry when the material is missing or its image cannot decode")
+{
+    const auto source = StaticGltf();
+    const auto scene = ParseRigGltf(Replace(source, "iVBORw0KGgo", "?"));
+    REQUIRE(scene.has_value());
+    CHECK(scene->Parts[0].Texture == nullptr);
+    CHECK(scene->Parts[1].Texture == nullptr);
+    const auto noMaterial = ParseRigGltf(Replace(source, R"("material":0)", R"("material":4)"));
+    REQUIRE(noMaterial.has_value());
+    CHECK(noMaterial->Parts[0].Texture == nullptr);
 }
