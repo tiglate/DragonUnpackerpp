@@ -257,6 +257,68 @@ TEST_CASE("The preview worker reads an entry through its own archive handle; the
     }
 }
 
+TEST_CASE("Silver SCT binary sections preview decoded text through the driver")
+{
+    // One entry calls native function 42 with a pointer to the string Idle.
+    const std::vector<std::uint32_t> words{
+        0x1234, 1, 32, 76, 8, 80, 1, 88, 92,
+        0xfffffffc, 11, 0, 3, 42, 1, 0xfffffffd, 1, 0, 7, 0,
+        0, 0x656c6449, 0, 0x4000000a};
+    std::vector<std::uint8_t> bytes(words.size() * 4);
+    for (std::size_t i = 0; i < words.size(); ++i)
+    {
+        Put32(bytes, i * 4, words[i]);
+    }
+    const Dup::Tests::TempDirectory directory;
+    const auto path = directory.GetPath() / "preview.sct";
+    {
+        std::ofstream stream(path, std::ios::binary);
+        stream.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    }
+    const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
+    const auto source = std::make_shared<DriverArchiveSource>(*driver, path);
+    const auto archive = source->Open();
+    std::mutex mutex;
+    std::condition_variable done;
+    PreviewResult result;
+    PreviewWorker worker([&](PreviewResult next) {
+        const std::scoped_lock lock(mutex);
+        result = std::move(next);
+        done.notify_all();
+    });
+    const std::pair<std::string_view, std::string_view> expected[]{
+        {"header.bin", "Bytecode       36           44"},
+        {"bytecode.bin", "native[42](data+0x0 (\"Idle\"))"},
+        {"entry-points.bin", "Entry\tOffset\n0\t0"},
+        {"data.bin", "Data words (signed decimal or relocated reference)"},
+        {"relocations.bin", "bytecode  40           data      data+0x0 (\"Idle\")"},
+    };
+    std::uint64_t generation = 0;
+    for (const auto &[name, text] : expected)
+    {
+        std::int64_t entry = 0;
+        while (entry < archive->GetEntryCount() && archive->GetEntry(entry).Name != name)
+        {
+            ++entry;
+        }
+        REQUIRE(entry < archive->GetEntryCount());
+        const auto info = archive->GetEntry(entry);
+        worker.Submit({++generation, source, entry, info.Name, archive->GetFormatId()});
+        {
+            std::unique_lock lock(mutex);
+            REQUIRE(done.wait_for(lock, std::chrono::seconds(10), [&] { return result.Generation == generation; }));
+            CHECK(result.Kind == PreviewKind::TEXT);
+            CHECK(result.Extension == "bin");
+            CHECK(result.EntrySize == info.Size);
+            CHECK(result.Text.find(text) != std::string::npos);
+            CHECK_FALSE(result.Detected.has_value());
+        }
+        const auto binary = archive->ExtractToMemory(entry, bytes.size());
+        CHECK(binary.size() == static_cast<std::size_t>(info.Size));
+        CHECK(std::memcmp(binary.data(), bytes.data() + info.Offset, binary.size()) == 0);
+    }
+}
+
 #include "Core/Converters.h"
 #include "Core/PngEncoder.h"
 #include "Core/ArchiveIndex.h"

@@ -480,7 +480,7 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
             result.Rig = std::move(scene);
             return result;
         }
-        result.Message = "not a skinned model this viewer reads";
+        result.Message = "Unsupported glTF model";
     }
     else if (extension == "obj" && !truncated)
     {
@@ -604,7 +604,13 @@ void PreviewWorker::Run(const std::stop_token &stop)
                 names.ByName.clear();
             }
             const auto info = archive->GetEntry(request.Entry);
-            const std::string extension = ExtensionOf(request.FileName);
+            // Silver SCT binary sections refer to their decoded text entry by one-based index.
+            const bool decoded = request.FormatId == "SILVERSCT" && ExtensionOf(request.FileName) == "bin" &&
+                                 info.DataX > 0 && info.DataX <= archive->GetEntryCount();
+            const auto previewIndex = decoded ? info.DataX - 1 : request.Entry;
+            const auto previewInfo = decoded ? archive->GetEntry(previewIndex) : info;
+            const auto &previewName = decoded ? previewInfo.Name : request.FileName;
+            const std::string extension = ExtensionOf(previewName);
             std::size_t limit = TEXT_EXTENSIONS.contains(extension) ? _textLimit.load() : HEX_BYTES;
             if (extension == "tga" || extension == "dds" || extension == "obj" || extension == "gltf" || IsOutrageExtension(extension) || IMAGE_FILE_EXTENSIONS.contains(extension) || HasTextureExtension(request.FileName))
             {
@@ -616,7 +622,7 @@ void PreviewWorker::Run(const std::stop_token &stop)
             }
             // read at most `limit` bytes: a sink that says no ends the extraction early
             std::vector<std::byte> bytes;
-            archive->Extract(request.Entry, [&](std::span<const std::byte> piece) {
+            archive->Extract(previewIndex, [&](std::span<const std::byte> piece) {
                 const std::size_t room = limit > bytes.size() ? limit - bytes.size() : 0;
                 bytes.insert(bytes.end(), piece.begin(), piece.begin() + static_cast<std::ptrdiff_t>(std::min(room, piece.size())));
                 return bytes.size() < limit;
@@ -661,8 +667,17 @@ void PreviewWorker::Run(const std::stop_token &stop)
             {
                 context.RigTexture = MakeRigTextureResolver(*request.Source, rigTextures);
             }
-            result = Prepare(request.FileName, request.FormatId, bytes, info.Size, context);
-            result.Detected = IdentifyFile(std::span<const std::byte>(bytes).first(std::min(bytes.size(), FILE_TYPE_HEAD_BYTES)), bytes.size() < FILE_TYPE_HEAD_BYTES ? static_cast<std::int64_t>(bytes.size()) : info.Size, request.FileName);
+            result = Prepare(previewName, request.FormatId, bytes, previewInfo.Size, context);
+            if (decoded)
+            {
+                result.EntrySize = info.Size;
+                result.Extension = "bin";
+            }
+            else
+            {
+                result.Detected = IdentifyFile(std::span<const std::byte>(bytes).first(std::min(bytes.size(), FILE_TYPE_HEAD_BYTES)),
+                                               bytes.size() < FILE_TYPE_HEAD_BYTES ? static_cast<std::int64_t>(bytes.size()) : info.Size, request.FileName);
+            }
         }
         catch (const std::exception &error)
         {

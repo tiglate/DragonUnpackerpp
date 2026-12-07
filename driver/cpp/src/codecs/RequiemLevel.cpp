@@ -49,7 +49,7 @@
 
 #include "GltfWriter.h"
 
-#include <zlib.h>
+#include "PngWriter.h"
 
 namespace Dud::RequiemLevel
 {
@@ -238,39 +238,6 @@ auto LightCoordinates(const Image &image, size_t face, const std::vector<float> 
     for (size_t k = 0; k < s.size(); ++k)
         polygon.LightUv.insert(polygon.LightUv.end(), {static_cast<float>(s[k] - baseS - map.S0), static_cast<float>(t[k] - baseT - map.T0)});
     return true;
-}
-
-// A PNG of 8 bit RGB rows (no filter), the pixels being width * height * 3 bytes
-auto EncodePng(const std::vector<uint8_t> &rgb, uint32_t width, uint32_t height) -> std::vector<uint8_t>
-{
-    std::vector<uint8_t> raw;
-    raw.reserve(static_cast<size_t>(height) * (width * 3 + 1));
-    for (uint32_t y = 0; y < height; ++y)
-    {
-        raw.push_back(0);
-        raw.insert(raw.end(), rgb.begin() + static_cast<ptrdiff_t>(static_cast<size_t>(y) * width * 3),
-                   rgb.begin() + static_cast<ptrdiff_t>(static_cast<size_t>(y + 1) * width * 3));
-    }
-    uLongf packedSize = compressBound(static_cast<uLong>(raw.size()));
-    std::vector<uint8_t> packed(packedSize);
-    if (compress2(packed.data(), &packedSize, raw.data(), static_cast<uLong>(raw.size()), Z_BEST_SPEED) != Z_OK)
-        return {};
-    packed.resize(packedSize);
-    std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
-    const auto chunk = [&png](const char *type, const std::vector<uint8_t> &data) {
-        const auto length = static_cast<uint32_t>(data.size());
-        png.insert(png.end(), {static_cast<uint8_t>(length >> 24), static_cast<uint8_t>(length >> 16), static_cast<uint8_t>(length >> 8), static_cast<uint8_t>(length)});
-        const size_t start = png.size();
-        png.insert(png.end(), type, type + 4);
-        png.insert(png.end(), data.begin(), data.end());
-        const auto crc = static_cast<uint32_t>(crc32(0, png.data() + start, static_cast<uInt>(png.size() - start)));
-        png.insert(png.end(), {static_cast<uint8_t>(crc >> 24), static_cast<uint8_t>(crc >> 16), static_cast<uint8_t>(crc >> 8), static_cast<uint8_t>(crc)});
-    };
-    chunk("IHDR", {static_cast<uint8_t>(width >> 24), static_cast<uint8_t>(width >> 16), static_cast<uint8_t>(width >> 8), static_cast<uint8_t>(width),
-                   static_cast<uint8_t>(height >> 24), static_cast<uint8_t>(height >> 16), static_cast<uint8_t>(height >> 8), static_cast<uint8_t>(height), 8, 2, 0, 0, 0});
-    chunk("IDAT", packed);
-    chunk("IEND", {});
-    return png;
 }
 
 // The lightmaps in one picture: cells of 18 x 18 samples (the lightmap and a border repeating its edges, so the

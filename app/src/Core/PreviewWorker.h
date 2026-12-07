@@ -35,7 +35,7 @@ enum class PreviewKind
     TEXT,
     MESH, // Mesh holds the geometry of an OBJ file
     MODEL, // Scene holds a Descent 3 model (textures, pose and effects are drawn by the viewer)
-    RIG,   // Rig holds a skinned model with animations (glTF of the Requiem models and levels), RigTextures its pictures
+    RIG,   // glTF meshes with embedded pictures or textures resolved by the host
     AUDIO, // Bytes hold the whole sound file (wav, mp3, ogg...)
     HEX,   // Text holds a hex dump of the first bytes
     ERROR_MESSAGE
