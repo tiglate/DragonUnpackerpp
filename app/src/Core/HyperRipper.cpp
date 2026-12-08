@@ -1511,7 +1511,8 @@ auto FindTga(CachedReader &r, std::int64_t start, const HyperRipper::Options &) 
             {
                 return std::nullopt;
             }
-            size += ((packet & 128) != 0 ? 1 : count) * (bits / 8);
+            const std::int64_t storedPixels = (packet & 128) != 0 ? 1 : count;
+            size += storedPixels * (bits / 8);
             processed += count;
         }
     }
