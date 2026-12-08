@@ -20,6 +20,22 @@ Decoded scanning allows three nested levels, up to 64 MiB per item and 256 MiB o
 
 The app tests compare recovered bytes against known assets in deflated ZIP entries and nested gzip/zlib streams. They also cover embedded FSB5 and UnityFS archives, ZIP ownership, KTX extents, and TGA candidates. The CLI and GUI extraction test uses a generated PNG so it can compare the exported file byte for byte. On the generated SNES BRR fixture, the archive driver exposes both samples as WAV with two other ROM entries. A raw scan returns zero results on that fixture.
 
+### Steam library spot check
+
+Scans and extraction ran on temporary copies. Each raw result below is a container match.
+
+| Game and file | Raw results | Archive-aware results | Verification |
+| --- | ---: | ---: | --- |
+| Blasphemous 2 · `decorationcherubs_assets_all.bundle` | 1 | 189 | All exports matched driver hashes. ImageMagick decoded a TGA. |
+| Shovel Knight · `showdown_effects.fsb` | 1 | 25 | All exports matched driver hashes. FFmpeg decoded an MP3. |
+| Unsighted · `ui.bank` | 1 | 24 | 23 audio entries matched driver hashes. The embedded FSB matched its original byte range. FFmpeg decoded an Ogg export. |
+| STAR WARS Dark Forces Remaster · `sprites.gob` | 0 | 123 | All exports matched the byte ranges read independently from the GOB directory. |
+| STAR WARS Dark Forces Remaster · `DarkEX.kpf` | 1 | 1,063 | All exports matched Python's ZIP reader. |
+| Silver · `e_onship.pak` | 0 | 15 | All exports matched driver hashes. ImageMagick decoded a PNG. |
+| Shovel Knight · `flying_machine_objects_v2.pak` | 0 | 0 | No archive driver recognized the file. |
+
+Deep scan added zero results on this sample. The run exposed duplicate listings for uppercase image extensions and for samples the FMOD driver had already opened from an embedded FSB. Regression tests cover both cases and distinguish rejected zlib signature guesses from decode failures.
+
 ## Corpus-driven follow-up
 
 Add format profiles for headerless assets once a sample supplies evidence such as valid offset tables, repeated record layouts, or neighboring length fields. Add compressors and container variants based on the files that still return zero. A valid signature with an indeterminate end can be presented as a candidate when the format supplies enough evidence for a useful preview.

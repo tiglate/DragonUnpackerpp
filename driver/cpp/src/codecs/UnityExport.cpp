@@ -352,6 +352,10 @@ auto AudioExt(const std::string &head) -> std::string
 
 auto TextExt(const std::string &head, int64_t len) -> std::string
 {
+    if (head.compare(0, 4, "FSB5") == 0 || head.compare(0, 4, "FSB4") == 0)
+        return ".fsb";
+    if (head.size() >= 12 && head.compare(0, 4, "RIFF") == 0 && head.compare(8, 4, "FEV ") == 0)
+        return ".bank";
     size_t start = 0;
     if (head.compare(0, 3, "\xEF\xBB\xBF") == 0)
         start = 3;

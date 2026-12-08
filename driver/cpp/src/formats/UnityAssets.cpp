@@ -3,8 +3,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 // Stand-alone Unity serialized files: the data files of a player (globalgamemanagers, levelN,
-// sharedassetsN.assets, resources.assets...). Not in Dragon UnPACKer 5. Only the textures, sounds,
-// texts and fonts are listed ("objects/<Class>/<name>"; see UnitySerial and UnityExport),
+// sharedassetsN.assets, resources.assets...). Raw objects and supported conversions are listed
+// under "objects/" (see UnitySerial and UnityExport),
 // the data they keep in the companion files (.resS, .resource) is read from the files of the
 // same folder. The files have no marker: the header must be consistent (size of the file,
 // version 17 to 22) and the whole list of types and objects must be readable.
@@ -76,6 +76,25 @@ class UnityAssetsArchive : public UnityObjectArchive
         _formatId = "UnityAssets";
         _dirSeparator = "/";
         AddObjects(0, _stream->Size(), "objects/");
+        AddRawObjects();
+        const std::string filename = FileNameOf(_stream->Path());
+        Add("source/" + filename, 0, _stream->Size());
+        const auto dot = filename.find_last_of('.');
+        const std::string stem = filename.substr(0, dot);
+        for (const std::string &base : {filename, stem})
+            for (const char *ext : {".resS", ".resource"})
+            {
+                int64_t position;
+                ResolveStream(base + ext, 0, 0, position);
+            }
+        for (size_t i = 0; i < _sources.size(); ++i)
+        {
+            UfsVirt v;
+            v.Pos = static_cast<int64_t>(i + 1) << SrcShift;
+            v.Plan.PayloadLen = _sources[i]->Size();
+            AddVirt(v);
+            Add("source/" + _sourceNames[i], v.Pos, v.Plan.PayloadLen, static_cast<int64_t>(_virt.size()));
+        }
         // (the positions of the data streams carry the number of their file, not wanted in the listing)
         for (Entry &entry : _entries)
             entry.Offset &= (static_cast<int64_t>(1) << SrcShift) - 1;
@@ -83,7 +102,10 @@ class UnityAssetsArchive : public UnityObjectArchive
 
     auto Extract(int64_t index, const Sink &sink) -> int32_t override
     {
-        return ExtractVirtual(_virt[static_cast<size_t>(_entries[static_cast<size_t>(index)].DataX) - 1], sink);
+        const Entry &entry = _entries[static_cast<size_t>(index)];
+        if (entry.DataX > 0)
+            return ExtractVirtual(_virt[static_cast<size_t>(entry.DataX) - 1], sink);
+        return StreamRange(entry.Offset, entry.Size, sink);
     }
 
   protected:

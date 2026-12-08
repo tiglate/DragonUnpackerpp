@@ -8,8 +8,11 @@
 #include <array>
 #include <cstring>
 #include <fstream>
+#include <optional>
 #include <random>
 #include <stdexcept>
+#include <string_view>
+#include <tuple>
 
 #include <zlib.h>
 
@@ -164,6 +167,18 @@ struct DecodedStream
     std::int64_t End{0};
 };
 
+auto HasExtension(std::string_view path, std::string_view extension) -> bool
+{
+    if (path.size() <= extension.size() || path[path.size() - extension.size() - 1] != '.')
+    {
+        return false;
+    }
+    const auto suffix = path.substr(path.size() - extension.size());
+    return std::equal(suffix.begin(), suffix.end(), extension.begin(), [](char actual, char expected) {
+        return (actual >= 'A' && actual <= 'Z' ? actual + ('a' - 'A') : actual) == expected;
+    });
+}
+
 class RipSearch
 {
   public:
@@ -188,11 +203,13 @@ class RipSearch
     }
 
   private:
-    void ReadArchive(const std::shared_ptr<const ArchiveSource> &source, const std::string &parent, int depth)
+    void ReadArchive(const std::shared_ptr<const ArchiveSource> &source, const std::string &parent, int depth,
+                     std::optional<std::int64_t> physicalBase = {})
     {
         try
         {
             const auto archive = source->Open();
+            const bool soundBank = archive->GetFormatId() == "FSB5";
             if (depth == 0)
             {
                 _report.Diagnostics.ArchiveFormat = archive->GetFormatId();
@@ -216,6 +233,18 @@ class RipSearch
                 if (separator.size() == 1 && separator[0] != '\\')
                 {
                     std::replace(name.begin(), name.end(), separator[0], '\\');
+                }
+                // The FMOD driver can open an FSB5 inside the root bank directly.
+                // Reopening that same byte range would list and decode the samples twice.
+                if (soundBank && depth == 0)
+                {
+                    _rootSamples.emplace(entry.Offset, entry.Size, name);
+                }
+                if (soundBank && physicalBase && entry.Offset >= 0 &&
+                    entry.Offset <= INT64_MAX - *physicalBase &&
+                    _rootSamples.contains({*physicalBase + entry.Offset, entry.Size, name}))
+                {
+                    continue;
                 }
                 const auto entryPath = parent + name;
                 const auto dot = name.find_last_of(".\\");
@@ -327,7 +356,7 @@ class RipSearch
             }
             const bool selected = _options.Types.empty() || _options.Types.contains(file.Type);
             const bool alreadyListed = bytes && file.Offset == 0 && file.Size == reader.Size() && !container &&
-                                       parent.ends_with("." + file.Extension);
+                                       HasExtension(parent, file.Extension);
             if (selected && !isRootArchive && !alreadyListed)
             {
                 file.Decoded = bytes;
@@ -361,7 +390,7 @@ class RipSearch
             source->Write(reader, file.Offset, file.Size, _stop);
             if (!_stop.stop_requested())
             {
-                ReadArchive(source, path + "\\", depth);
+                ReadArchive(source, path + "\\", depth, depth == 1 ? std::optional(file.Offset) : std::nullopt);
             }
         }
         catch (const std::exception &error)
@@ -370,7 +399,7 @@ class RipSearch
         }
     }
 
-    auto Inflate(const RipReader &reader, std::int64_t start) -> DecodedStream
+    auto Inflate(const RipReader &reader, std::int64_t start, bool gzip) -> DecodedStream
     {
         Inflater inflater;
         if (!inflater.Initialized)
@@ -425,7 +454,15 @@ class RipSearch
         }
         if (!_stop.stop_requested())
         {
-            ++_report.Diagnostics.DecodeFailures;
+            if (gzip)
+            {
+                ++_report.Diagnostics.DecodeFailures;
+            }
+            else
+            {
+                // A two-byte zlib header is only a guess until the stream and its checksum validate.
+                ++_report.Diagnostics.Rejected;
+            }
         }
         return {};
     }
@@ -474,7 +511,8 @@ class RipSearch
                     return;
                 }
                 ++_streamAttempts;
-                auto stream = Inflate(reader, candidate);
+                ++_report.Diagnostics.Candidates;
+                auto stream = Inflate(reader, candidate, gzip);
                 if (stream.Bytes)
                 {
                     if (_options.SkipInsideFound)
@@ -494,6 +532,7 @@ class RipSearch
     const Dudi7::Driver *_driver;
     const std::stop_token &_stop;
     RipReport _report;
+    std::set<std::tuple<std::int64_t, std::int64_t, std::string>> _rootSamples;
     std::size_t _decodeBudget{MAX_DECODED_TOTAL};
     std::size_t _compressedBudget{MAX_DECODED_TOTAL};
     std::size_t _embeddedBudget{MAX_DECODED_TOTAL};

@@ -37,12 +37,13 @@ def main(app):
         archive = directory / "pack.zip"
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zip_file:
             zip_file.writestr("maps/mystery.bin", payload)
+            zip_file.writestr("maps/cover.PNG", image)
         assert image not in archive.read_bytes()
 
         raw = run(app, directory, f"--hyperripper={archive}", "--rip-raw")
         assert b"PNG\t" not in raw.stdout, raw.stdout
         scan = run(app, directory, f"--hyperripper={archive}", "--rip-diagnostics")
-        assert b"maps\\mystery.bin\\PNG@80.png" in scan.stdout, scan.stdout
+        assert scan.stdout.count(b"PNG\t") == 1 and b"maps\\mystery.bin\\PNG@80.png" in scan.stdout, scan.stdout
         assert b"Archive driver opened ZIP" in scan.stderr, scan.stderr
 
         streams = directory / "streams.dat"

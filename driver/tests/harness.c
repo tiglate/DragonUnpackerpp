@@ -86,7 +86,7 @@ int main(int argc, char **argv) {
 #define F_RIFF   2   /* data starts with RIFF instead of the payload */
 #define F_ANYSIZE 4  /* the entries given as converted data: the size of the listing is only about the same */
     /* n entries; pay[i] = index of the payload (24 bytes, 76800 bytes, empty) of entry i, -1: only the name is checked */
-    static const struct { const char *file, *id, *sep; int n; const char *names[16]; int pay[16]; int flags; } fx[] = {
+    static const struct { const char *file, *id, *sep; int n; const char *names[24]; int pay[24]; int flags; } fx[] = {
         { "test.pak",  "PACK",  "/",  3, { "hello.txt", "sub/dir/data.bin", "empty.dat" }, { 0, 1, 2 } },
         { "test.iwad", "IWAD",  "",   3, { "HELLO", "DATA", "EMPTY" }, { 0, 1, 2 } },
         { "test.pwad", "PWAD",  "",   3, { "HELLO", "DATA", "EMPTY" }, { 0, 1, 2 } },
@@ -183,7 +183,11 @@ int main(int argc, char **argv) {
         { "ufs6.unity3d", "UnityFS", "/", 3, { "CAB-test/hello.txt", "CAB-test/data.bin", "CAB-test.resS" }, { 0, 1, 2 } },
         { "ufs8.bundle", "UnityFS", "/", 3, { "CAB-test/hello.txt", "CAB-test/data.bin", "CAB-test.resS" }, { 0, 1, 2 } },
         { "ufs8b.bundle", "UnityFS", "/", 3, { "CAB-test/hello.txt", "CAB-test/data.bin", "CAB-test.resS" }, { 0, 1, 2 } },
-        { "test.assets", "UnityAssets", "/", 6, { "objects/Texture2D/rgba.tga", "objects/Texture2D/dxt5.dds", "objects/Texture2D/alpha.tga", "objects/TextAsset/cfg.json", "objects/AudioClip/snd.fsb", "objects/Font/fnt.otf" }, { -1, -1, -1, -1, -1, -1 } },
+        { "test.assets", "UnityAssets", "/", 16, { "objects/Texture2D/rgba.tga", "objects/Texture2D/dxt5.dds", "objects/Texture2D/alpha.tga",
+          "objects/TextAsset/cfg.json", "objects/AudioClip/snd.fsb", "objects/Font/fnt.otf", "objects/Raw/28/1.bin", "objects/Raw/28/2.bin",
+          "objects/Raw/28/3.bin", "objects/Raw/49/4.bin", "objects/Raw/83/5.bin", "objects/Raw/128/6.bin", "objects/Raw/1/7.bin",
+          "source/test.assets", "source/test.assets.resS", "source/test.assets.resource" },
+          { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 } },
         { "test.wad", "DAWL", "\\", 3, { "XML\\30-00000001-00000000-00000000.xml", "Textures\\4\\4-00000002-00000000-00000000.tga", "99-00000003-00000000-00000000.063" }, { 0, 1, 2 } },
         { "test.dta", "DTA/CNT", "\\", 2, { "data\\hello.txt", "data\\data.bin" }, { 0, 1 } },
         { "test.cbf",  "CBF0", "\\", 3, { "hello.txt", "data.bin", "empty.dat" }, { 0, 1, 2 } },
@@ -231,11 +235,15 @@ int main(int argc, char **argv) {
         { "snd.xnb", "XNB", "/", 1, { "snd.wav" }, { -1 } },
         { "lzx.xnb", "XNB", "/", 1, { "lzx.tga" }, { -1 } },
         { "font.xnb", "XNB", "/", 2, { "font.tga", "font.fnt" }, { -1, -1 } },
-        { "objs3.bundle", "UnityFS", "/", 13, { "CAB-o3", "CAB-o3.objects/Texture2D/atlas.tga", "CAB-o3.objects/Texture2D/blocks.dds", "CAB-o3.objects/Sprite/spr_a.tga",
+        { "objs3.bundle", "UnityFS", "/", 21, { "CAB-o3", "CAB-o3.objects/Texture2D/atlas.tga", "CAB-o3.objects/Texture2D/blocks.dds", "CAB-o3.objects/Sprite/spr_a.tga",
           "CAB-o3.objects/Sprite/spr_b.tga", "CAB-o3.objects/Cubemap/cube_px.tga", "CAB-o3.objects/Cubemap/cube_nx.tga", "CAB-o3.objects/Cubemap/cube_py.tga",
           "CAB-o3.objects/Cubemap/cube_ny.tga", "CAB-o3.objects/Cubemap/cube_pz.tga", "CAB-o3.objects/Cubemap/cube_nz.tga", "CAB-o3.objects/Mesh/quad.obj",
-          "CAB-o3.objects/Mesh/strip.obj" }, { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 } },
-        { "ufs22.bundle", "UnityFS", "/", 4, { "CAB-obj", "CAB-obj.resS", "CAB-obj.objects/TextAsset/hello.txt", "CAB-obj.objects/Texture2D/data.tga" }, { -1, 1, 0, -1 } },
+          "CAB-o3.objects/Mesh/strip.obj", "CAB-o3.objects/Raw/28/1.bin", "CAB-o3.objects/Raw/28/2.bin",
+          "CAB-o3.objects/Raw/213/3.bin", "CAB-o3.objects/Raw/213/4.bin", "CAB-o3.objects/Raw/213/5.bin", "CAB-o3.objects/Raw/89/6.bin",
+          "CAB-o3.objects/Raw/43/7.bin", "CAB-o3.objects/Raw/43/8.bin" },
+          { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 } },
+        { "ufs22.bundle", "UnityFS", "/", 7, { "CAB-obj", "CAB-obj.resS", "CAB-obj.objects/TextAsset/hello.txt", "CAB-obj.objects/Texture2D/data.tga",
+          "CAB-obj.objects/Raw/49/1.bin", "CAB-obj.objects/Raw/28/2.bin", "CAB-obj.objects/Raw/1/3.bin" }, { -1, 1, 0, -1, -1, -1, -1 } },
         { "zan.pak",   "ZPAK",  "\\", 3, { "data\\hello.txt", "data\\data.bin", "empty.dat" }, { 0, 1, 2 } },
         { "kapl.pak",  "KAPL",  "/",  3, { "data/hello.txt", "data/data.bin", "empty.dat" }, { 0, 1, 2 } },
         { "tlj_test.pak", "TLJPAK", "/", 2, { "tlj_test_pak-1.unk6C6C6548", "tlj_test_pak-3.unk03020100" }, { 0, 1 } },

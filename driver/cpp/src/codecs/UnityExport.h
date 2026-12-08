@@ -26,7 +26,8 @@ enum class UxKind
     Crunch,
     Decode,
     Sprite,
-    Mesh
+    Mesh,
+    Json
 };
 
 struct UxPlan

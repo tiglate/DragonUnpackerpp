@@ -18,7 +18,7 @@
 // The serialized files of the bundle ("CAB-*", flag 4, or the .assets files of a player data archive) are read
 // too (UnitySerial): the textures, sounds, texts and fonts they hold are added as
 // "CAB-xxx.objects/<Class>/<name>" (textures as TGA or DDS, see UnityExport; sounds are the FSB banks of the
-// .resource stream), next to the raw files. A serialized file that cannot be read is left raw.
+// .resource stream). Every readable object also has its original bytes under "CAB-xxx.objects/Raw".
 
 #include <array>
 #include <cstring>
@@ -210,7 +210,7 @@ class UnityFsArchive : public UnityObjectArchive
             const std::string name(reinterpret_cast<const char *>(&info[static_cast<size_t>(p)]),
                                    static_cast<size_t>(e - p));
             p = e + 1;
-            if (filePos < 0 || fileSize < 0 || filePos + fileSize > upos)
+            if (filePos < 0 || filePos > upos || fileSize < 0 || fileSize > upos - filePos)
                 Fail(DUDI7_ERR_NOTFORMAT, "A file is outside of the data");
             Add(name, filePos, fileSize);
         }
@@ -226,6 +226,7 @@ class UnityFsArchive : public UnityObjectArchive
                  !(EndsText(entry.Name, ".resS") || EndsText(entry.Name, ".resource"))))
                 AddObjects(entry.Offset, entry.Size, entry.Name + ".objects/");
         }
+        AddRawObjects();
     }
 
     auto Extract(int64_t index, const Sink &sink) -> int32_t override

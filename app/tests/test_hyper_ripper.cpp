@@ -867,6 +867,25 @@ TEST_CASE("HyperRipper deep scan verifies and recovers nested gzip and zlib stre
     const auto corrupt = HyperRipper::Search(path, options, nullptr);
     CHECK(corrupt.Files.empty());
     CHECK(corrupt.Diagnostics.DecodeFailures >= 1);
+
+    Write(path, Blob{0x78, 0x9c, 0, 0, 0, 0, 0}); // zlib header followed by an invalid stored block
+    const auto rejected = HyperRipper::Search(path, options, nullptr);
+    CHECK(rejected.Files.empty());
+    CHECK(rejected.Diagnostics.Rejected == 1);
+    CHECK(rejected.Diagnostics.DecodeFailures == 0);
+}
+
+TEST_CASE("HyperRipper lists FMOD samples once when the driver opened the embedded bank")
+{
+    const auto path = Dup::Tests::Fixture("vorbis.bank");
+    const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
+    const auto expected = driver->Open(path)->GetEntryCount();
+    REQUIRE(expected > 0);
+    const auto report = HyperRipper::Search(path, {}, driver.get());
+    CHECK(std::count_if(report.Files.begin(), report.Files.end(), [](const auto &file) { return file.Archive != nullptr; }) == expected);
+    CHECK(std::count_if(report.Files.begin(), report.Files.end(), [](const auto &file) {
+        return !file.Archive && file.Type == "FSB5";
+    }) == 1);
 }
 
 TEST_CASE("HyperRipper finds embedded engine containers and opens their entries")
