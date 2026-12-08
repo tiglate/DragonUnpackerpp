@@ -55,8 +55,9 @@ def main(app):
         output = directory / "output"
         run(app, directory, f"--settings={directory / 'settings.ini'}", f"--rip={archive}",
             f"--extract-all={output}", "--quit")
-        extracted = list(output.rglob("*.png"))
-        assert len(extracted) == 1 and extracted[0].read_bytes() == image, extracted
+        extracted = [path for path in output.rglob("*") if path.is_file() and path.suffix.lower() == ".png"]
+        assert sorted(path.name for path in extracted) == ["PNG@80.png", "cover.PNG"], extracted
+        assert all(path.read_bytes() == image for path in extracted), extracted
 
 
 if __name__ == "__main__":
