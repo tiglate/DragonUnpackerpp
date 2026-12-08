@@ -117,8 +117,8 @@ auto RenderRig(const RigScene &scene, const std::vector<RigJointPose> &pose, con
         view[v] = {ox + x1 * scale, oy - y2 * scale, z2 * scale, scene.Uvs[v * 2], scene.Uvs[v * 2 + 1]};
         if (lit && v * 2 + 1 < scene.LightUvs.size())
         {
-            view[v].LU = scene.LightUvs[v * 2] * scene.Lightmap->Width;
-            view[v].LV = scene.LightUvs[v * 2 + 1] * scene.Lightmap->Height;
+            view[v].LU = static_cast<double>(scene.LightUvs[v * 2]) * scene.Lightmap->Width;
+            view[v].LV = static_cast<double>(scene.LightUvs[v * 2 + 1]) * scene.Lightmap->Height;
         }
     }
 

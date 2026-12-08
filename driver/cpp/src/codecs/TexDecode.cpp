@@ -570,7 +570,7 @@ void DecodeBlockRow(int unityFmt, const uint8_t *src, int w, int h, int by, uint
             for (int x = 0; x < cols; ++x)
             {
                 const uint32_t value = px[static_cast<size_t>(y * bw + x)];
-                std::memcpy(dst + (static_cast<int64_t>(y) * w + bx * bw + x) * 4, &value, 4);
+                std::memcpy(dst + (static_cast<int64_t>(y) * w + static_cast<int64_t>(bx) * bw + x) * 4, &value, 4);
             }
     }
 }

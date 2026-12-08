@@ -1487,7 +1487,7 @@ auto FindTga(CachedReader &r, std::int64_t start, const HyperRipper::Options &) 
         {
             return std::nullopt;
         }
-        paletteBytes = entries * ((entryBits + 7) / 8);
+        paletteBytes = static_cast<std::int64_t>(entries) * ((entryBits + 7) / 8);
     }
     else if (h[3] != 0 || h[4] != 0 || h[5] != 0 || h[6] != 0 || h[7] != 0 ||
              (grayscale ? (bits != 8 && bits != 16) : (bits != 16 && bits != 24 && bits != 32)))
