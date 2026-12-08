@@ -210,11 +210,6 @@
         <translation>HyperRipper</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="85" />
-        <source>Looks for files embedded in any file by their signatures (images, sounds, videos, archives...).</source>
-        <translation>シグネチャを使って、任意のファイルに埋め込まれたファイル（画像、サウンド、動画、アーカイブなど）を探します。</translation>
-    </message>
-    <message>
         <location filename="../src/Ui/HyperRipperDialog.cpp" line="88" />
         <location filename="../src/Ui/HyperRipperDialog.cpp" line="142" />
         <source>Browse...</source>
@@ -377,11 +372,6 @@
         <translation>キャンセルしました</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="474" />
-        <source>, saved in %1</source>
-        <translation>、%1 に保存しました</translation>
-    </message>
-    <message>
         <location filename="../src/Ui/HyperRipperDialog.cpp" line="478" />
         <source>, but the HRF file was not saved: %1</source>
         <translation>、ただし HRF ファイルは保存されませんでした：%1</translation>
@@ -392,9 +382,64 @@
         <translation>%1 個のファイルが見つかりました</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="492" />
-        <source>Nothing found</source>
-        <translation>何も見つかりませんでした</translation>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="86"/>
+        <source>Opens known archives and searches for embedded images, sounds and other assets. Format choices apply to signature matches.</source>
+        <translation>対応するアーカイブを開き、埋め込まれた画像、音声などを探します。形式の選択はシグネチャ検索に適用されます。</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="72"/>
+        <source>Scan inside matches</source>
+        <translation>検出したファイルの内部も検索する</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="73"/>
+        <source>Deep scan (try gzip and zlib streams)</source>
+        <translation>詳細スキャン（gzip と zlib のストリームを試す）</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="171"/>
+        <source>Automatic</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="454"/>
+        <source>Checking decoded content…</source>
+        <translation>デコードした内容を確認中…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="472"/>
+        <source>%1 signature matches tested · %2 rejected · %3 below minimum</source>
+        <translation>シグネチャ一致 %1 件を検証 · %2 件を除外 · %3 件が最小サイズ未満</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="476"/>
+        <source>Archive driver opened %1</source>
+        <translation>アーカイブドライバーが %1 を開きました</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="480"/>
+        <source>%1 streams decoded · %2 decode failures · %3 scan limits reached</source>
+        <translation>%1 ストリームをデコード · %2 件のデコード失敗 · %3 件がスキャン上限に到達</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="508"/>
+        <source> · %1 byte ranges saved to %2</source>
+        <translation> · %1 件のバイト範囲を %2 に保存</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="512"/>
+        <source> · HRF requires byte ranges in the original file</source>
+        <translation> · HRF には元ファイル内のバイト範囲が必要です</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="531"/>
+        <source>No supported signatures found</source>
+        <translation>対応するシグネチャが見つかりませんでした</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="531"/>
+        <source>No assets passed validation</source>
+        <translation>検証に通ったリソースはありません</translation>
     </message>
 </context>
 <context>

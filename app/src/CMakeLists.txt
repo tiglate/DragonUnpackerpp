@@ -26,6 +26,7 @@ Core/OutrageModel.cpp
 Core/OofPose.cpp
 Core/OofRender.cpp
     Core/HyperRipper.cpp
+    Core/HyperRipperSearch.cpp
     Core/TypeIdentifier.cpp
     Core/FileTypes.cpp
     Core/ListTemplate.cpp

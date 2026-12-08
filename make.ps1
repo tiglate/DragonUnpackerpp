@@ -337,7 +337,7 @@ function Do-TestDriver {
 
         # listing and MD5 of every entry vs the independent python readers
         $groups = [ordered]@{
-            "unity objects" = "obj17.bundle", "obj19.bundle", "obj21.bundle", "obj22.bundle", "obj22c.bundle", "ufs22.bundle", "notree0.bundle", "notree1.bundle", "notree2.bundle", "notree3.bundle", "texfmts.bundle", "objs3.bundle", "objs3_notree.bundle"
+            "unity objects" = "obj17.bundle", "obj19.bundle", "obj21.bundle", "obj22.bundle", "obj22c.bundle", "ufs22.bundle", "notree0.bundle", "notree1.bundle", "notree2.bundle", "notree3.bundle", "texfmts.bundle", "objs3.bundle", "objs3_notree.bundle", "test.assets"
             "fmod" = "test.fsb", "mpeg.fsb", "test.bank", "vorbis.fsb", "vorbis.bank", "empty.bank"
             "xnb" = "tex.xnb", "dxt.xnb", "rgb565.xnb", "snd.xnb", "custom.xnb", "lz4.xnb", "font.xnb"
         }
@@ -349,6 +349,7 @@ function Do-TestDriver {
                 $result | ForEach-Object { Write-Host "${group}: $_" }
             }
         }
+        Invoke-Python "verify_unity_animation.py" @($plugin, $Cli, (Join-Path $fx "unity_anim.bundle"))
         foreach ($f in "lzx", "lzx_small", "font_lzx") {
             $a = (& $Cli $plugin (Join-Path $fx "$f.xnb") | Select-Object -First 1) -split "`t"
             $b = (& $Cli $plugin (Join-Path $fx "${f}_ref.xnb") | Select-Object -First 1) -split "`t"
@@ -357,7 +358,7 @@ function Do-TestDriver {
         }
 
         # the converted textures keep the MD5s that texture2ddecoder agreed with
-        $got = & $Cli $plugin (Join-Path $fx "texfmts.bundle") | Where-Object { $_ -notmatch '^#' -and $_ -ne "" } |
+        $got = & $Cli $plugin (Join-Path $fx "texfmts.bundle") | Where-Object { $_ -notmatch '^#|\.objects/Raw/' -and $_ -ne "" } |
             ForEach-Object { $c = $_ -split "`t"; "$($c[3])`t$($c[4])" }
         $expected = Get-Content (Join-Path $tests "texfmts.expected") | Where-Object { $_ -ne "" }
         if (($got -join "`n") -ne ($expected -join "`n")) { Fail "textures: converted data differs from driver/tests/texfmts.expected" }

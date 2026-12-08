@@ -8,9 +8,11 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -29,7 +31,8 @@ constexpr std::size_t MAX_MAGIC = 32;
 class CachedReader
 {
   public:
-    explicit CachedReader(const RipReader &source) : _source(source), _window(256U * 1024)
+    explicit CachedReader(const RipReader &source, const std::stop_token &stop = {})
+        : _source(source), _window(static_cast<std::size_t>(std::clamp<std::int64_t>(source.Size(), 0, 256 * 1024))), _stop(stop)
     {
     }
     [[nodiscard]] auto Size() const -> std::int64_t
@@ -39,7 +42,7 @@ class CachedReader
     /// Bytes at offset, false when they are not all inside the file.
     auto Get(std::int64_t offset, void *buffer, std::size_t length) -> bool
     {
-        if (offset < 0 || offset + static_cast<std::int64_t>(length) > _source.Size())
+        if (offset < 0 || offset > Size() || length > static_cast<std::uint64_t>(Size() - offset))
         {
             return false;
         }
@@ -84,11 +87,69 @@ class CachedReader
         std::uint8_t b[4];
         return Get(offset, b, 4) ? ((static_cast<std::int64_t>(b[0]) << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) : -1;
     }
+    auto U64Le(std::int64_t offset) -> std::int64_t
+    {
+        const auto low = U32Le(offset);
+        const auto high = U32Le(offset + 4);
+        return low < 0 || high < 0 || high > INT32_MAX ? -1 : (high << 32) | low;
+    }
+    [[nodiscard]] auto Stopped() const -> bool
+    {
+        return _stop.stop_requested();
+    }
+    auto ZipEnds(std::int64_t start)
+    {
+        if (!_zipEnds)
+        {
+            _zipEnds.emplace();
+            std::array<std::uint8_t, 64 * 1024> block{};
+            for (std::int64_t position = 0; position <= Size() - 22 && !Stopped();)
+            {
+                const std::size_t count = _source.Read(position, block.data(), block.size());
+                if (count < 22)
+                {
+                    break;
+                }
+                for (std::size_t i = 0; i + 22 <= count; ++i)
+                {
+                    if (std::memcmp(block.data() + i, "PK\x05\x06", 4) != 0)
+                    {
+                        continue;
+                    }
+                    const auto end = position + static_cast<std::int64_t>(i);
+                    const auto bytes = U32Le(end + 12);
+                    const auto offset = U32Le(end + 16);
+                    if (U32Le(end + 4) == 0 && U16Le(end + 8) == U16Le(end + 10) &&
+                        bytes >= 46 && offset >= 30 && bytes + offset <= end &&
+                        U32Le(end - bytes) == 0x02014b50 && U16Le(end + 20) <= Size() - end - 22)
+                    {
+                        _zipEnds->emplace(end - bytes - offset, end);
+                    }
+                }
+                position += static_cast<std::int64_t>(count - 21);
+            }
+        }
+        return std::as_const(*_zipEnds).equal_range(start);
+    }
     auto Matches(std::int64_t offset, const char *text) -> bool
     {
         const std::size_t length = std::strlen(text);
         std::array<char, MAX_MAGIC> buffer{};
         return length <= buffer.size() && Get(offset, buffer.data(), length) && std::memcmp(buffer.data(), text, length) == 0;
+    }
+    auto EqualRanges(std::int64_t a, std::int64_t b, std::int64_t length) -> bool
+    {
+        std::array<char, 256> left{}, right{};
+        for (std::int64_t i = 0; i < length; i += static_cast<std::int64_t>(left.size()))
+        {
+            const auto count = static_cast<std::size_t>(std::min<std::int64_t>(left.size(), length - i));
+            if (!Get(a + i, left.data(), count) || !Get(b + i, right.data(), count) ||
+                std::memcmp(left.data(), right.data(), count) != 0)
+            {
+                return false;
+            }
+        }
+        return true;
     }
 
   private:
@@ -96,12 +157,15 @@ class CachedReader
     std::vector<std::uint8_t> _window;
     std::int64_t _start{-1};
     std::size_t _filled{0};
+    std::stop_token _stop;
+    std::optional<std::multimap<std::int64_t, std::int64_t>> _zipEnds;
 };
 
 struct Found
 {
     std::int64_t Size{0};
     std::string Extension;
+    std::string_view CandidateEvidence{};
 };
 
 using Finder = std::optional<Found> (*)(CachedReader &, std::int64_t, const HyperRipper::Options &);
@@ -313,28 +377,50 @@ auto FindRiff(CachedReader &r, std::int64_t start, const HyperRipper::Options &)
     {
         return std::nullopt;
     }
-    std::string extension = "riff";
-    if (r.Matches(start + 8, "WAVE"))
+    const auto form = r.U32Le(start + 8);
+    constexpr std::int64_t WAVE = 0x45564157, AVI = 0x20495641, WEBP = 0x50424557, RMID = 0x44494d52;
+    if (form != WAVE && form != AVI && form != WEBP && form != RMID)
     {
-        extension = "wav";
+        return std::nullopt;
     }
-    else if (r.Matches(start + 8, "AVI "))
+    bool format = false, payload = false;
+    const auto end = start + size;
+    auto position = start + 12;
+    while (position <= end - 8 && !r.Stopped())
     {
-        extension = "avi";
+        const auto length = r.U32Le(position + 4);
+        if (length < 0 || length + (length & 1) > end - position - 8)
+        {
+            return std::nullopt;
+        }
+        switch (form)
+        {
+        case WAVE:
+            format |= length >= 16 && r.Matches(position, "fmt ") && r.U16Le(position + 10) > 0 && r.U32Le(position + 12) > 0;
+            payload |= r.Matches(position, "data") || (length >= 4 && r.Matches(position, "LIST") && r.Matches(position + 8, "wavl"));
+            break;
+        case AVI:
+            if (length >= 4 && r.Matches(position, "LIST"))
+            {
+                format |= r.Matches(position + 8, "hdrl");
+                payload |= r.Matches(position + 8, "movi");
+            }
+            break;
+        case WEBP:
+            payload |= (length >= 5 && r.Matches(position, "VP8L")) || (length >= 10 && r.Matches(position, "VP8 ")) ||
+                       (length >= 16 && r.Matches(position, "ANMF"));
+            break;
+        case RMID:
+            payload |= length >= 14 && r.Matches(position, "data") && r.Matches(position + 8, "MThd");
+            break;
+        }
+        position += 8 + length + (length & 1);
     }
-    else if (r.Matches(start + 8, "WEBP"))
+    if (position != end || !payload || ((form == WAVE || form == AVI) && !format))
     {
-        extension = "webp";
+        return std::nullopt;
     }
-    else if (r.Matches(start + 8, "RMID"))
-    {
-        extension = "mid";
-    }
-    else
-    {
-        return std::nullopt; // other RIFF forms (ANI, CDA...) are too uncommon to be worth the false positives
-    }
-    return Found{size, extension};
+    return Found{size, form == WAVE ? "wav" : form == AVI ? "avi" : form == WEBP ? "webp" : "mid"};
 }
 
 auto FindOgg(CachedReader &r, std::int64_t start, const HyperRipper::Options &) -> std::optional<Found>
@@ -376,39 +462,183 @@ auto FindOgg(CachedReader &r, std::int64_t start, const HyperRipper::Options &) 
 
 auto FindZip(CachedReader &r, std::int64_t start, const HyperRipper::Options &) -> std::optional<Found>
 {
-    const auto method = r.U16Le(start + 8);
-    const auto version = r.U16Le(start + 4);
-    if (version < 0 || version > 100 || (method != 0 && method != 8 && method != 9 && method != 12 && method != 14 && method != 93 && method != 95 && method != 98))
+    if (r.U16Le(start + 26) <= 0 || r.U16Le(start + 4) < 10)
     {
         return std::nullopt;
     }
-    // the end of central directory record "PK\5\6": scan forward
-    std::vector<std::uint8_t> block(64 * 1024);
-    for (std::int64_t position = start; position + 22 <= r.Size(); position += static_cast<std::int64_t>(block.size()) - 4)
+    const auto [first, last] = r.ZipEnds(start);
+    for (auto match = first; match != last && !r.Stopped(); ++match)
     {
-        const std::size_t want = static_cast<std::size_t>(std::min<std::int64_t>(static_cast<std::int64_t>(block.size()), r.Size() - position));
-        if (!r.Get(position, block.data(), want))
+        const auto end = match->second;
+        const auto directory = end - r.U32Le(end + 12);
+        const auto entries = r.U16Le(end + 10);
+        auto record = directory;
+        bool ownsFirstHeader = false;
+        for (std::int64_t entry = 0; entry < entries && !r.Stopped(); ++entry)
         {
-            break;
-        }
-        for (std::size_t i = 0; i + 22 <= want; ++i)
-        {
-            if (block[i] == 'P' && block[i + 1] == 'K' && block[i + 2] == 5 && block[i + 3] == 6)
+            if (end - record < 46 || r.U32Le(record) != 0x02014b50)
             {
-                const std::int64_t comment = block[i + 20] | (block[i + 21] << 8);
-                const std::int64_t end = position + static_cast<std::int64_t>(i) + 22 + comment;
-                if (end <= r.Size())
-                {
-                    return Found{end - start, "zip"};
-                }
+                break;
             }
+            const auto name = r.U16Le(record + 28);
+            const auto extra = r.U16Le(record + 30);
+            const auto comment = r.U16Le(record + 32);
+            const auto offset = r.U32Le(record + 42);
+            const auto local = start + offset;
+            const auto packed = r.U32Le(record + 20);
+            const auto flags = r.U16Le(record + 8);
+            if (name == 0 || r.U16Le(record + 34) != 0 || 46 + name + extra + comment > end - record ||
+                offset > directory - start - 30 || r.U32Le(local) != 0x04034b50 ||
+                r.U16Le(local + 6) != flags || r.U16Le(local + 8) != r.U16Le(record + 10) || r.U16Le(local + 26) != name ||
+                30 + name + r.U16Le(local + 28) + packed > directory - local ||
+                !r.EqualRanges(local + 30, record + 46, name) ||
+                ((flags & 8) == 0 && !r.EqualRanges(local + 14, record + 16, 12)))
+            {
+                break;
+            }
+            ownsFirstHeader |= offset == 0;
+            record += 46 + name + extra + comment;
         }
-        if (position - start > (2LL << 30))
+        if (ownsFirstHeader && record == end)
         {
-            break;
+            return Found{end - start + 22 + r.U16Le(end + 20), "zip"};
         }
     }
     return std::nullopt;
+}
+
+auto FindFsb5(CachedReader &r, std::int64_t start, const HyperRipper::Options &) -> std::optional<Found>
+{
+    const auto version = r.U32Le(start + 4);
+    const auto samples = r.U32Le(start + 8);
+    const auto headers = r.U32Le(start + 12);
+    const auto names = r.U32Le(start + 16);
+    const auto data = r.U32Le(start + 20);
+    if ((version != 0 && version != 1) || samples <= 0 || headers < samples * 8 || names < 0 || data <= 0 ||
+        (names != 0 && names < samples * 4))
+    {
+        return std::nullopt;
+    }
+    const auto size = (version == 1 ? 60 : 56) + headers + names + data;
+    return size <= r.Size() - start ? std::optional(Found{size, "fsb"}) : std::nullopt;
+}
+
+auto FindUnityFs(CachedReader &r, std::int64_t start, const HyperRipper::Options &) -> std::optional<Found>
+{
+    const auto version = r.U32Be(start + 8);
+    if (version < 6 || version > 8)
+    {
+        return std::nullopt;
+    }
+    auto field = start + 12;
+    for (int string = 0; string < 2; ++string)
+    {
+        const auto limit = std::min(r.Size(), field + 100);
+        while (field < limit && r.U8(field) > 0)
+        {
+            ++field;
+        }
+        if (field == limit || r.U8(field++) != 0)
+        {
+            return std::nullopt;
+        }
+    }
+    const auto high = r.U32Be(field);
+    const auto low = r.U32Be(field + 4);
+    const auto packed = r.U32Be(field + 8);
+    const auto unpacked = r.U32Be(field + 12);
+    const auto flags = r.U32Be(field + 16);
+    if (high < 0 || high > INT32_MAX || low < 0 || packed <= 0 || unpacked < 24 || flags < 0 || (flags & 63) > 3)
+    {
+        return std::nullopt;
+    }
+    const auto size = (high << 32) | low;
+    return size >= field - start + 20 + packed && size <= r.Size() - start ? std::optional(Found{size, "bundle"}) : std::nullopt;
+}
+
+auto FindKtx(CachedReader &r, std::int64_t start, const HyperRipper::Options &) -> std::optional<Found>
+{
+    const auto marker = r.U32Le(start + 12);
+    if (marker != 0x04030201 && marker != 0x01020304)
+    {
+        return std::nullopt;
+    }
+    const auto word = [&](std::int64_t offset) {
+        return marker == 0x04030201 ? r.U32Le(start + offset) : r.U32Be(start + offset);
+    };
+    const auto internalFormat = word(28);
+    const auto width = word(36);
+    const auto height = word(40);
+    const auto depth = word(44);
+    const auto layers = word(48);
+    const auto faces = word(52);
+    const auto levels = word(56);
+    const auto metadata = word(60);
+    if (internalFormat <= 0 || width <= 0 || height < 0 || depth < 0 || layers < 0 || (faces != 1 && faces != 6) ||
+        (faces == 6 && (width != height || depth != 0)) || levels < 0 ||
+        levels > std::bit_width(static_cast<std::uint64_t>(std::max({width, height, depth}))) || metadata < 0 || metadata % 4 != 0)
+    {
+        return std::nullopt;
+    }
+    auto size = 64 + metadata;
+    for (std::int64_t level = 0; level < std::max<std::int64_t>(1, levels); ++level)
+    {
+        if (size > r.Size() - start - 4)
+        {
+            return std::nullopt;
+        }
+        const auto length = word(size);
+        if (length <= 0)
+        {
+            return std::nullopt;
+        }
+        const auto padded = (length + 3) & ~std::int64_t{3};
+        size += 4 + (faces == 6 && layers == 0 ? padded * 6 : padded);
+    }
+    return size <= r.Size() - start ? std::optional(Found{size, "ktx"}) : std::nullopt;
+}
+
+auto FindKtx2(CachedReader &r, std::int64_t start, const HyperRipper::Options &) -> std::optional<Found>
+{
+    const auto width = r.U32Le(start + 20);
+    const auto faces = r.U32Le(start + 36);
+    const auto levels = r.U32Le(start + 40);
+    if (width <= 0 || (faces != 1 && faces != 6) || levels < 0 || levels > 32)
+    {
+        return std::nullopt;
+    }
+    const auto remaining = r.Size() - start;
+    const auto levelCount = std::max<std::int64_t>(1, levels);
+    auto size = 80 + levelCount * 24;
+    const auto range = [&](std::int64_t offset, std::int64_t length) {
+        if (length == 0)
+        {
+            return offset == 0;
+        }
+        if (offset < size || offset > remaining || length < 0 || length > remaining - offset)
+        {
+            return false;
+        }
+        size = offset + length;
+        return true;
+    };
+    const auto dfd = r.U32Le(start + 48);
+    const auto dfdLength = r.U32Le(start + 52);
+    if (dfdLength < 28 || !range(dfd, dfdLength) || r.U32Le(start + dfd) != dfdLength ||
+        !range(r.U32Le(start + 56), r.U32Le(start + 60)) || !range(r.U64Le(start + 64), r.U64Le(start + 72)))
+    {
+        return std::nullopt;
+    }
+    for (auto level = levelCount; level > 0; --level)
+    {
+        const auto index = start + 80 + (level - 1) * 24;
+        const auto length = r.U64Le(index + 8);
+        if (length <= 0 || !range(r.U64Le(index), length))
+        {
+            return std::nullopt;
+        }
+    }
+    return Found{size, "ktx2"};
 }
 
 auto MipBytes(std::int64_t width, std::int64_t height, std::int64_t blockBytes, std::int64_t bitsPerPixel) -> std::int64_t
@@ -1239,9 +1469,12 @@ auto FindTga(CachedReader &r, std::int64_t start, const HyperRipper::Options &) 
     const int width = h[12] | (h[13] << 8);
     const int height = h[14] | (h[15] << 8);
     const bool origin = h[8] == 0 && h[9] == 0 && h[10] == 0 && h[11] == 0;
-    const bool mapped = h[1] == 1 && h[2] == 1; // uncompressed with a palette
-    const bool truecolor = h[1] == 0 && h[2] == 2;
-    if ((!mapped && !truecolor) || !origin || width < 2 || height < 2 || width > 2560 || height > 2048 || (h[17] & 0xC0) != 0)
+    const bool rle = h[2] >= 9;
+    const int type = rle ? h[2] - 8 : h[2];
+    const bool mapped = h[1] == 1 && type == 1;
+    const bool truecolor = h[1] == 0 && type == 2;
+    const bool grayscale = h[1] == 0 && type == 3;
+    if ((!mapped && !truecolor && !grayscale) || !origin || width < 2 || height < 2 || width > 2560 || height > 2048 || (h[17] & 0xC0) != 0)
     {
         return std::nullopt;
     }
@@ -1254,22 +1487,48 @@ auto FindTga(CachedReader &r, std::int64_t start, const HyperRipper::Options &) 
         {
             return std::nullopt;
         }
-        paletteBytes = entries * ((entryBits + 7) / 8);
+        paletteBytes = static_cast<std::int64_t>(entries) * ((entryBits + 7) / 8);
     }
-    else if (h[3] != 0 || h[4] != 0 || h[5] != 0 || h[6] != 0 || h[7] != 0 || (bits != 8 && bits != 16 && bits != 24 && bits != 32))
+    else if (h[3] != 0 || h[4] != 0 || h[5] != 0 || h[6] != 0 || h[7] != 0 ||
+             (grayscale ? (bits != 8 && bits != 16) : (bits != 16 && bits != 24 && bits != 32)))
     {
         return std::nullopt;
     }
-    std::int64_t size = 18 + h[0] + paletteBytes + static_cast<std::int64_t>(width) * height * bits / 8;
-    if (start + size > r.Size())
+    const auto remaining = r.Size() - start;
+    auto size = 18 + h[0] + paletteBytes;
+    const auto pixels = static_cast<std::int64_t>(width) * height;
+    if (rle)
+    {
+        for (std::int64_t processed = 0; processed < pixels;)
+        {
+            if (size >= remaining || r.Stopped())
+            {
+                return std::nullopt;
+            }
+            const auto packet = r.U8(start + size++);
+            const auto count = (packet & 127) + 1;
+            if (packet < 0 || count > pixels - processed)
+            {
+                return std::nullopt;
+            }
+            const std::int64_t storedPixels = (packet & 128) != 0 ? 1 : count;
+            size += storedPixels * (bits / 8);
+            processed += count;
+        }
+    }
+    else
+    {
+        size += pixels * (bits / 8);
+    }
+    if (size > remaining)
     {
         return std::nullopt;
     }
-    if (r.Matches(start + size + 8, "TRUEVISION-XFILE") && start + size + 26 <= r.Size())
+    if (remaining - size >= 26 && r.Matches(start + size + 8, "TRUEVISION-XFILE.") && r.U8(start + size + 25) == 0)
     {
-        size += 26;
+        return Found{size + 26, "tga"};
     }
-    return Found{size, "tga"};
+    return Found{size, "tga", "TGA header and pixel extent"};
 }
 
 const std::vector<Signature> &AllSignatures()
@@ -1283,6 +1542,10 @@ const std::vector<Signature> &AllSignatures()
         {"OGG", "ogg", "Ogg stream (Vorbis, Opus...)", "OggS", &FindOgg},
         {"ZIP", "zip", "ZIP archive", std::string("PK\x03\x04", 4), &FindZip},
         {"DDS", "dds", "DirectDraw Surface texture", "DDS ", &FindDds},
+        {"KTX", "ktx", "Khronos KTX texture", std::string("\xabKTX 11\xbb\r\n\x1a\n", 12), &FindKtx},
+        {"KTX2", "ktx2", "Khronos KTX 2 texture", std::string("\xabKTX 20\xbb\r\n\x1a\n", 12), &FindKtx2},
+        {"FSB5", "fsb", "FMOD sound bank", "FSB5", &FindFsb5},
+        {"UNITYFS", "bundle", "Unity asset bundle", std::string("UnityFS\0", 8), &FindUnityFs},
         {"MIDI", "mid", "Standard MIDI file", "MThd", &FindMidi},
         {"VOC", "voc", "Creative Voice file", "Creative Voice File", &FindVoc},
         {"669", "669", "669 tracker module", "if", &FindModule669},
@@ -1302,42 +1565,15 @@ const std::vector<Signature> &AllSignatures()
         {"EMF", "emf", "Windows enhanced metafile", " EMF", &FindEmf, 40},
         {"WMF", "wmf", "Windows metafile (placeable)", std::string("\xd7\xcd\xc6\x9a", 4), &FindWmf},
         {"LBM", "lbm", "Interleaved bitmap (EA IFF)", "FORM", &FindLbm},
-        {"TGA", "tga", "Targa image (uncompressed)", std::string("\0\0\x02", 3), &FindTga},
-        {"TGA", "tga", "Targa image (uncompressed, palette)", std::string("\0\x01\x01", 3), &FindTga},
+        {"TGA", "tga", "Targa image (raw or RLE)", std::string("\0\x02", 2), &FindTga, 1},
+        {"TGA", "tga", "Targa grayscale image", std::string("\0\x03", 2), &FindTga, 1},
+        {"TGA", "tga", "Targa image with palette", std::string("\x01\x01", 2), &FindTga, 1},
+        {"TGA", "tga", "Targa RLE image", std::string("\0\x0a", 2), &FindTga, 1},
+        {"TGA", "tga", "Targa grayscale RLE image", std::string("\0\x0b", 2), &FindTga, 1},
+        {"TGA", "tga", "Targa RLE image with palette", std::string("\x01\x09", 2), &FindTga, 1},
     };
     return signatures;
 }
-
-class FileReader : public RipReader
-{
-  public:
-    explicit FileReader(const std::filesystem::path &path) : _stream(path, std::ios::binary)
-    {
-        if (!_stream)
-        {
-            throw std::runtime_error("cannot open " + path.string());
-        }
-        _stream.seekg(0, std::ios::end);
-        _size = static_cast<std::int64_t>(_stream.tellg());
-    }
-    [[nodiscard]] auto Size() const -> std::int64_t override
-    {
-        return _size;
-    }
-    auto Read(std::int64_t offset, void *buffer, std::size_t length) const -> std::size_t override
-    {
-        const std::scoped_lock lock(_mutex);
-        _stream.clear();
-        _stream.seekg(offset);
-        _stream.read(static_cast<char *>(buffer), static_cast<std::streamsize>(length));
-        return static_cast<std::size_t>(_stream.gcount());
-    }
-
-  private:
-    mutable std::ifstream _stream;
-    mutable std::mutex _mutex;
-    std::int64_t _size{0};
-};
 
 /// The archive of the files found.
 class RippedArchive : public Dudi7::IArchive
@@ -1368,7 +1604,7 @@ class RippedArchive : public Dudi7::IArchive
             throw Dudi7::Error(DUDI7_ERR_BADARG, "invalid entry number");
         }
         const auto &file = (*_files)[static_cast<std::size_t>(index)];
-        return Dudi7::EntryInfo{(*_names)[static_cast<std::size_t>(index)], file.Offset, file.Size};
+        return Dudi7::EntryInfo{(*_names)[static_cast<std::size_t>(index)], file.Offset, file.Size, file.DataX, file.DataY};
     }
     auto Extract(std::int64_t index, const std::function<bool(std::span<const std::byte>)> &sink) const -> int override
     {
@@ -1377,6 +1613,36 @@ class RippedArchive : public Dudi7::IArchive
             return DUDI7_ERR_BADARG;
         }
         const auto &file = (*_files)[static_cast<std::size_t>(index)];
+        if (file.Archive)
+        {
+            try
+            {
+                auto &archive = _openedArchives[file.Archive.get()];
+                if (!archive)
+                {
+                    archive = file.Archive->Open();
+                }
+                return archive->Extract(file.EntryIndex, sink);
+            }
+            catch (const Dudi7::Error &error)
+            {
+                return error.GetStatus();
+            }
+        }
+        if (file.Decoded)
+        {
+            const auto bytes = std::span(*file.Decoded).subspan(static_cast<std::size_t>(file.Offset), static_cast<std::size_t>(file.Size));
+            for (std::size_t at = 0; at < bytes.size();)
+            {
+                const auto length = std::min<std::size_t>(64 * 1024, bytes.size() - at);
+                if (!sink(bytes.subspan(at, length)))
+                {
+                    return DUDI7_ERR_CANCELLED;
+                }
+                at += length;
+            }
+            return DUDI7_OK;
+        }
         std::ifstream stream(_file, std::ios::binary);
         if (!stream)
         {
@@ -1407,6 +1673,7 @@ class RippedArchive : public Dudi7::IArchive
     std::filesystem::path _file;
     std::shared_ptr<const std::vector<RippedFile>> _files;
     std::shared_ptr<const std::vector<std::string>> _names;
+    mutable std::map<const ArchiveSource *, std::unique_ptr<Dudi7::IArchive>> _openedArchives;
 };
 } // namespace
 
@@ -1447,7 +1714,7 @@ auto HyperRipper::Signatures() -> std::vector<SignatureInfo>
 }
 
 auto HyperRipper::Scan(const RipReader &reader, const Options &options, const std::function<void(std::int64_t, std::int64_t)> &progress,
-                       const std::stop_token &stop) -> std::vector<RippedFile>
+                       const std::stop_token &stop, RipDiagnostics *diagnostics) -> std::vector<RippedFile>
 {
     // candidate signatures by first byte
     std::array<std::vector<const Signature *>, 256> byFirstByte;
@@ -1458,10 +1725,11 @@ auto HyperRipper::Scan(const RipReader &reader, const Options &options, const st
             byFirstByte[static_cast<std::uint8_t>(signature.Magic[0])].push_back(&signature);
         }
     }
-    CachedReader cached(reader);
+    CachedReader cached(reader, stop);
     std::vector<RippedFile> found;
     const std::int64_t total = reader.Size();
-    std::vector<std::uint8_t> block(std::clamp(options.BlockSize, MIN_BLOCK, MAX_BLOCK) + MAX_MAGIC);
+    const auto capacity = static_cast<std::int64_t>(std::clamp(options.BlockSize, MIN_BLOCK, MAX_BLOCK) + MAX_MAGIC);
+    std::vector<std::uint8_t> block(static_cast<std::size_t>(std::clamp<std::int64_t>(total, 0, capacity)));
     std::int64_t position = 0;
     std::int64_t reportedAt = 0;
     std::int64_t notBefore = 0; // (a file whose magic number is inside of it must not start in the previous find)
@@ -1474,13 +1742,17 @@ auto HyperRipper::Scan(const RipReader &reader, const Options &options, const st
         const std::size_t got = reader.Read(position, block.data(), block.size());
         if (got == 0)
         {
-            break;
+            throw std::runtime_error("unexpected end of scan input");
         }
         const std::size_t limit = got > MAX_MAGIC ? (position + static_cast<std::int64_t>(got) >= total ? got : got - MAX_MAGIC) : got;
         std::size_t i = 0;
         std::int64_t jumpTo = -1;
         for (; i < limit; ++i)
         {
+            if ((i & 0xffff) == 0 && stop.stop_requested())
+            {
+                break;
+            }
             const auto &candidates = byFirstByte[block[i]];
             if (candidates.empty())
             {
@@ -1500,16 +1772,36 @@ auto HyperRipper::Scan(const RipReader &reader, const Options &options, const st
                     continue;
                 }
                 auto result = signature->Find(cached, fileStart, options);
-                if (result && result->Size >= options.MinSize && fileStart + result->Size <= total)
+                if (diagnostics != nullptr)
                 {
-                    found.push_back({fileStart, result->Size, signature->Type, result->Extension});
-                    if (options.SkipInsideFound)
-                    {
-                        jumpTo = fileStart + result->Size;
-                        notBefore = jumpTo;
-                    }
-                    break;
+                    ++diagnostics->Candidates;
                 }
+                if (!result || result->Size <= 0 || result->Size > total - fileStart)
+                {
+                    if (diagnostics != nullptr)
+                    {
+                        ++diagnostics->Rejected;
+                    }
+                    continue;
+                }
+                const bool candidate = !result->CandidateEvidence.empty();
+                const std::int64_t minimum = candidate ? std::max<std::int64_t>(64, options.MinSize) : options.MinSize;
+                if (result->Size < minimum)
+                {
+                    if (diagnostics != nullptr)
+                    {
+                        ++diagnostics->BelowMinimum;
+                    }
+                    continue;
+                }
+                found.emplace_back(fileStart, result->Size, signature->Type, result->Extension);
+                found.back().CandidateEvidence = result->CandidateEvidence;
+                if (options.SkipInsideFound && !candidate)
+                {
+                    jumpTo = fileStart + result->Size;
+                    notBefore = jumpTo;
+                }
+                break;
             }
             if (jumpTo >= 0)
             {
@@ -1523,22 +1815,11 @@ auto HyperRipper::Scan(const RipReader &reader, const Options &options, const st
             reportedAt = position;
         }
     }
-    if (progress)
+    if (progress && !stop.stop_requested())
     {
         progress(total, total);
     }
     return found;
-}
-
-auto HyperRipper::Scan(const std::filesystem::path &file) -> std::vector<RippedFile>
-{
-    return Scan(file, Options{});
-}
-
-auto HyperRipper::Scan(const std::filesystem::path &file, const Options &options) -> std::vector<RippedFile>
-{
-    const FileReader reader(file);
-    return Scan(reader, options, {}, std::stop_token{});
 }
 
 RippedArchiveSource::RippedArchiveSource(std::filesystem::path file, std::vector<RippedFile> files)
@@ -1552,7 +1833,8 @@ auto RippedArchiveSource::Open() const -> std::unique_ptr<Dudi7::IArchive>
     return std::make_unique<RippedArchive>(_file, _files, _names);
 }
 
-HyperRipperJob::HyperRipperJob(std::filesystem::path file, HyperRipper::Options options) : _file(std::move(file)), _options(std::move(options))
+HyperRipperJob::HyperRipperJob(std::filesystem::path file, HyperRipper::Options options, const Dudi7::Driver *driver)
+    : _file(std::move(file)), _options(std::move(options)), _driver(driver)
 {
 }
 
@@ -1566,12 +1848,14 @@ void HyperRipperJob::Start()
     _thread = std::jthread([this](const std::stop_token &stop) {
         try
         {
-            const FileReader reader(_file);
-            _bytesTotal = reader.Size();
-            auto results = HyperRipper::Scan(reader, _options, [this](std::int64_t done, std::int64_t) { _bytesDone = done; }, stop);
+            auto report = HyperRipper::Search(
+                _file, _options, _driver, [this](std::int64_t done, std::int64_t total) {
+                    _bytesTotal = total;
+                    _bytesDone = done;
+                }, stop);
             _cancelled = stop.stop_requested();
             const std::scoped_lock lock(_mutex);
-            _results = std::move(results);
+            _report = std::move(report);
         }
         catch (const std::exception &error)
         {
@@ -1590,7 +1874,13 @@ void HyperRipperJob::Cancel()
 auto HyperRipperJob::GetResults() const -> std::vector<RippedFile>
 {
     const std::scoped_lock lock(_mutex);
-    return _results;
+    return _report.Files;
+}
+
+auto HyperRipperJob::GetDiagnostics() const -> RipDiagnostics
+{
+    const std::scoped_lock lock(_mutex);
+    return _report.Diagnostics;
 }
 
 auto HyperRipperJob::GetError() const -> std::string

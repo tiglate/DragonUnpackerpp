@@ -32,7 +32,7 @@ class HyperRipperDialog : public QDialog
     Q_OBJECT
 
   public:
-    HyperRipperDialog(const QString &initialFile, Core::AppSettings *settings, QWidget *parent = nullptr);
+    HyperRipperDialog(const QString &initialFile, Core::AppSettings *settings, QWidget *parent = nullptr, const Dudi7::Driver *driver = nullptr);
     ~HyperRipperDialog() override;
 
   signals:
@@ -56,6 +56,7 @@ class HyperRipperDialog : public QDialog
     [[nodiscard]] auto FindSignature(const QString &type) const -> const Core::SignatureInfo *;
 
     Core::AppSettings *_settings;
+    const Dudi7::Driver *_driver;
     std::vector<Core::SignatureInfo> _signatures;
     Core::MpegOptions _mpeg;
 
@@ -65,6 +66,8 @@ class HyperRipperDialog : public QDialog
     QPushButton *_configure;
     QSpinBox *_minSize;
     QSpinBox *_bufferKiB;
+    QCheckBox *_scanInside;
+    QCheckBox *_deepScan;
     QCheckBox *_autoStart;
     QCheckBox *_openWhenDone;
     QLineEdit *_template;

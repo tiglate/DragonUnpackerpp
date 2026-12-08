@@ -30,9 +30,9 @@ auto Number(const char *format, long long value) -> std::string
 
 auto GetRipKind(const std::string &extension) -> RipKind
 {
-    static const std::set<std::string> audio{"wav", "mid", "voc", "669", "xm", "s3m", "it", "mp3", "aac", "m4a", "ogg"};
+    static const std::set<std::string> audio{"wav", "mid", "voc", "669", "xm", "s3m", "it", "mp3", "aac", "m4a", "ogg", "fsb"};
     static const std::set<std::string> video{"avi", "mov", "mp4", "bik", "fli", "flc", "mkv", "webm"};
-    static const std::set<std::string> image{"png", "jpg", "gif", "bmp", "dds", "emf", "wmf", "lbm", "tga", "webp"};
+    static const std::set<std::string> image{"png", "jpg", "gif", "bmp", "dds", "emf", "wmf", "lbm", "tga", "webp", "ktx", "ktx2"};
     if (audio.contains(extension))
     {
         return RipKind::Audio;
@@ -67,6 +67,12 @@ auto MakeRipNames(const std::filesystem::path &scanned, const std::vector<Ripped
     for (std::size_t i = 0; i < files.size(); ++i)
     {
         const RippedFile &file = files[i];
+        const auto candidateFolder = file.CandidateEvidence.empty() ? std::string{} : "Candidates\\" + file.CandidateEvidence + "\\";
+        if (!file.SourcePath.empty())
+        {
+            names.push_back(candidateFolder + file.SourcePath);
+            continue;
+        }
         std::string name = Replace(base, "%o", std::to_string(file.Offset));
         name = Replace(name, "%h", Number("%016llX", file.Offset));
         name = Replace(name, "%s", std::to_string(file.Size));
@@ -91,7 +97,7 @@ auto MakeRipNames(const std::filesystem::path &scanned, const std::vector<Ripped
                 break;
             }
         }
-        names.push_back(std::move(name));
+        names.push_back(candidateFolder + name);
     }
     return names;
 }

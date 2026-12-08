@@ -273,6 +273,10 @@ def _sniff_audio(h):
 
 
 def _sniff_text(h, ln):
+    if h[:4] in (b"FSB5", b"FSB4"):
+        return ".fsb"
+    if h[:4] == b"RIFF" and h[8:12] == b"FEV ":
+        return ".bank"
     s = 3 if h[:3] == b"\xef\xbb\xbf" else 0
     if any(c < 32 and c not in (9, 10, 13) for c in h[s:]):
         return ".bytes"
@@ -722,10 +726,17 @@ def objects_of(sf, n, stream, prefix):
     return out
 
 
+def raw_objects(sf, prefix):
+    for pid, off, size, cls, _ in sf.objs:
+        payload = sf.d[off:off + size]
+        yield f"{prefix}Raw/{cls}/{pid}.bin", size, hashlib.md5(payload).hexdigest(), payload
+
+
 def expected(path):
     """[(name, size, md5hex, data)] for the files and the objects of a bundle, in the order of the driver"""
     files = load(path)
     out = [(n, len(d), hashlib.md5(d).hexdigest(), d) for n, fl, d in files]
+    raw = []
 
     def stream(p, off, size):
         base = p.split("/")[-1]
@@ -747,7 +758,8 @@ def expected(path):
             continue
         SKIPS["serialized v%d" % sf.ver] += 1
         out += objects_of(sf, n, stream, n + ".objects/")
-    return out
+        raw.extend(raw_objects(sf, n + ".objects/"))
+    return out + raw
 
 
 def expected_assets(path):
@@ -758,13 +770,16 @@ def expected_assets(path):
         raise ValueError("size")
     folder = os.path.dirname(os.path.abspath(path))
     names = {f.lower(): f for f in os.listdir(folder)}
+    source = os.path.basename(path)
+    opened = {}
 
     def stream(p, off, size):
         base = p.split("/")[-1]
-        if base.lower() == os.path.basename(path).lower():
+        if base.lower() == source.lower():
             data = d
         elif base.lower() in names:
             with open(os.path.join(folder, names[base.lower()]), "rb") as f:
+                opened.setdefault(base.lower(), base)
                 f.seek(off)
                 got = f.read(size)
             return got if len(got) == size else None
@@ -772,7 +787,16 @@ def expected_assets(path):
             return None
         return data[off:off + size] if off + size <= len(data) else None
 
-    return objects_of(sf, "", stream, "objects/")
+    out = objects_of(sf, "", stream, "objects/") + list(raw_objects(sf, "objects/"))
+    out.append(("source/" + source, len(d), hashlib.md5(d).hexdigest(), d))
+    for base in (source, os.path.splitext(source)[0]):
+        for suffix in (".resS", ".resource"):
+            stream(base + suffix, 0, 0)
+    for key, spelling in opened.items():
+        with open(os.path.join(folder, names[key]), "rb") as f:
+            contents = f.read()
+        out.append(("source/" + spelling, len(contents), hashlib.md5(contents).hexdigest(), contents))
+    return out
 
 
 if __name__ == "__main__":

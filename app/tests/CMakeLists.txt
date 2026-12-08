@@ -74,6 +74,10 @@ add_test(NAME ui_hyperripper_open
                  --screenshot=${CMAKE_CURRENT_BINARY_DIR}/ui_rip.png --quit)
 set_tests_properties(ui_hyperripper_open PROPERTIES FIXTURES_REQUIRED fixtures ENVIRONMENT "${APP_ENV}" TIMEOUT 60)
 
+add_test(NAME hyperripper_routes
+         COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/test_hyperripper_routes.py $<TARGET_FILE:dragonunpacker>)
+set_tests_properties(hyperripper_routes PROPERTIES ENVIRONMENT "${APP_ENV}" TIMEOUT 60)
+
 foreach(DIALOG options hyperripper viewer-help)
     add_test(NAME ui_dialog_${DIALOG}
              COMMAND dragonunpacker --settings=${CMAKE_CURRENT_BINARY_DIR}/ui_settings.ini --show-dialog=${DIALOG}

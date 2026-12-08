@@ -84,6 +84,7 @@ class UnitySerialized
     auto Load() -> bool;
     // Read the fields of an object (only the ones the callers need are kept)
     auto ReadObject(const UsObject &o, UsFields &fields) -> bool;
+    auto ReadAnimation(const UsObject &o, std::string &name, std::string &json) const -> bool;
     static auto Find(const UsFields &f, const std::string &path) -> int;
     static auto IntOf(const UsFields &f, const std::string &path, int64_t def = 0) -> int64_t;
     static auto StrOf(const UsFields &f, const std::string &path) -> std::string;

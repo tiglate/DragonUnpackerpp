@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <set>
 #include <unordered_map>
@@ -117,6 +118,12 @@ auto UnityObjectArchive::PackedBlock(int64_t, int64_t &unpackBytes) -> int64_t
 void UnityObjectArchive::AddVirt(const UfsVirt &v)
 {
     _virt.push_back(v);
+}
+
+void UnityObjectArchive::AddRawObjects()
+{
+    _entries.insert(_entries.end(), std::make_move_iterator(_rawObjects.begin()), std::make_move_iterator(_rawObjects.end()));
+    _rawObjects.clear();
 }
 
 void UnityObjectArchive::AddObjects(int64_t base, int64_t size, const std::string &prefix)
@@ -306,6 +313,10 @@ void UnityObjectArchive::AddObjects(int64_t base, int64_t size, const std::strin
     {
         if (!s.Load())
             return;
+        // Raw ranges need only the object table, including classes without a type tree or converter.
+        for (const UsObject &object : s.Objects)
+            _rawObjects.push_back({prefix + "Raw/" + std::to_string(object.ClassID) + "/" + std::to_string(object.PathID) + ".bin",
+                                   base + object.Start, object.Size});
         if (s.UnityMajor() == 0 && !_engineVersion.empty())
             s.UnityVersion = _engineVersion;
         UsFields f;
@@ -314,6 +325,21 @@ void UnityObjectArchive::AddObjects(int64_t base, int64_t size, const std::strin
             if (_entries.size() >= MaxObjectEntries)
                 break;
             const UsObject &obj = s.Objects[o];
+            if (obj.ClassID == 74)
+            {
+                std::string name, json;
+                if (!s.ReadAnimation(obj, name, json))
+                    continue;
+                UfsVirt v;
+                v.Pos = base + obj.Start;
+                v.Plan.Kind = UxKind::Json;
+                v.Plan.Ext = ".json";
+                v.Plan.OutSize = static_cast<int64_t>(json.size());
+                v.JsonIdx = static_cast<int>(_json.size());
+                _json.push_back(std::move(json));
+                emit("AnimationClip", Sanitize(name), v, obj.PathID);
+                continue;
+            }
             std::string folder;
             switch (obj.ClassID)
             {
@@ -747,6 +773,10 @@ auto UnityObjectArchive::ExtractVirtual(const UfsVirt &v, const Sink &sink) -> i
     int32_t result = DUDI7_OK;
     switch (v.Plan.Kind)
     {
+    case UxKind::Json: {
+        const auto &json = _json[static_cast<size_t>(v.JsonIdx)];
+        return ExtractBytes(json.data(), static_cast<int64_t>(json.size()), sink);
+    }
     case UxKind::Raw:
         return StreamRange(v.Pos, v.Plan.PayloadLen, sink);
     case UxKind::Dds:

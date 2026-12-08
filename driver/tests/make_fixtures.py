@@ -1613,6 +1613,19 @@ USF_TREES = {
     128: [(0, "Font", "Base", -1, 0)] + _str_nodes(1, "m_Name") + [(1, "vector", "m_FontData", -1, 0x4000),
         (2, "Array", "Array", -1, 0x4000), (3, "int", "size", 4, 0), (3, "UInt8", "data", 1, 0)],
     1: [(0, "GameObject", "Base", -1, 0)] + _str_nodes(1, "m_Name"),
+    74: [(0, "AnimationClip", "Base", -1, 0)] + _str_nodes(1, "m_Name") + [
+        (1, "float", "m_SampleRate", 4, 0),
+        (1, "vector", "m_PPtrCurves", -1, 0), (2, "Array", "Array", -1, 0),
+        (3, "int", "size", 4, 0), (3, "PPtrKeyframe", "data", 16, 0),
+        (4, "float", "time", 4, 0), (4, "PPtr<Object>", "value", 12, 0),
+        (5, "int", "m_FileID", 4, 0), (5, "SInt64", "m_PathID", 8, 0),
+        (1, "StreamedClip", "m_StreamedClip", -1, 0),
+        (2, "vector", "data", -1, 0), (3, "Array", "Array", -1, 0),
+        (4, "int", "size", 4, 0), (4, "UInt32", "data", 4, 0),
+        (2, "unsigned int", "curveCount", 4, 0),
+        (1, "vector", "m_SampleArray", -1, 0), (2, "Array", "Array", -1, 0),
+        (3, "int", "size", 4, 0), (3, "float", "data", 4, 0),
+    ],
 }
 
 class _Obj:
@@ -1645,13 +1658,33 @@ def usf_font(name, data):
 def usf_gameobject(name):
     o = _Obj(); o.string(name); return o.result()
 
-def serialized_file(version, objs, tree=True, common=False):
+def unity_animation_fixture():
+    def clip(name, key_count):
+        o = _Obj()
+        o.string(name)
+        o.b += struct.pack("<fI", 24.0, 1)
+        o.b += struct.pack("<fiq", 0.25, -1, 9007199254740993)
+        stream = struct.pack("<fIi4ffI", 0.125, key_count, 0, 1.0, -2.0, 3.5, 4.0, float("inf"), 0)
+        o.u32(len(stream) // 4); o.b += stream
+        o.u32(1)
+        o.b += struct.pack("<Iff", 2, 0.125, -0.5)
+        return o.result()
+
+    objects = [(-9007199254740993, 74, clip(b"Strike\nA", 1)), (2, 74, clip(b"Bad stream", 99))]
+    fallback = _template_object(_real_tree(74), {"m_Name": b"Stripped clip", "m_SampleRate": 0x41800000})
+    stripped = serialized_file(22, [(3, 74, fallback)], tree=False, engine=b"2021.3.45f2")
+    audio = usf_text(b"Sound archive", fmod_bank(fsb5(2, FSB_SAMPLES)))
+    return unityfs(7, 2, 2, files=[("CAB-anim", 4, serialized_file(22, objects + [(4, 49, audio)])),
+                                  ("CAB-stripped", 4, stripped)])
+
+def serialized_file(version, objs, tree=True, common=False, engine=None):
     """objs: [(path_id, class_id, data)]"""
     cn = _unity_common_names() if common else {}
     classes = []
     for _, c, _ in objs:
         if c not in classes: classes.append(c)
-    meta = (b"2018.4.0f1\0" if version < 22 else b"2022.3.0f1\0") + struct.pack("<i", 19) + bytes([1 if tree else 0])
+    label = engine or (b"2018.4.0f1" if version < 22 else b"2022.3.0f1")
+    meta = label + b"\0" + struct.pack("<i", 19) + bytes([1 if tree else 0])
     meta += struct.pack("<i", len(classes))
     for c in classes:
         meta += struct.pack("<ibh", c, 0, -1) + bytes(16)
@@ -2594,6 +2627,7 @@ for name, blob in [("test.pak", pak()), ("test.iwad", iwad()), ("test.pwad", iwa
                    ("test.pff", pff3()), ("nascar.dat", nascar()), ("sf.pak", spellforce()), ("test.zfs", zfs()), ("test.sni", sni()), ("test.pbo", pbo()), ("bf.pak", bfpak()), ("indy.gob", indy3d()), ("test.dwfb", dwfb()),
                    ("pp.res", ppres()), ("test.awf", awf()), ("test.cub", cub()), ("zan.pak", zanzarah()), ("kapl.pak", kapl()), ("test.sak", sak()), ("test.slf", slf()), ("avp.rff", rffl()), ("test.prm", prm()), ("cb.bin", cbin()), ("test.bsa", bsa()), ("tlj_test.pak", tljpak()), ("test.syn", syn()), ("test.vol", vol()), ("test.pod", pod1()), ("test.cpr", cpr()), ("test.fpk", fpk()), ("test.rez", rez()), ("test.box", lembox()), ("test.cob", cob()), ("ei.res", eires()), ("test.bnt", bnt2()), ("test.pkr", pkr()), ("pod2.pod", pod2()), ("test.sqh", sqh()), ("fable.big", fableb()), ("fear.arch00", ltar()), ("test.bag", bag()), ("test.opk", opk()), ("test.oaf", oaf()), ("sw.pak", europa()), ("tm.pak", tmpak()), ("test.ssa", ssa()), ("test.dzip", dzip()), ("pod3.pod", pod3()), ("pod5.pod", pod3(True)), ("test.gzp", gzp()), ("test.rcf", rcf()), ("test.mtf", mtf()), ("retail.rfa", rfa()), ("beta.rfa", rfa(True)), ("test.vfs", vfs()), ("test.hpi", hpi()), ("plain.ufo", hpi(0)), ("painkiller.pak", pkpak()), ("test.xrs", ppxrs()), ("test.stuff", eve_stuff()), ("v1.tgp", tgp(1)), ("v2.tgp", tgp(2)), ("tonga.pak", tonga()), ("v1.pck", godot_pck(1)), ("v2.pck", godot_pck(2)), ("v3.pck", godot_pck(3)), ("cr5.pak", chromium_pak(5)), ("cr4.pak", chromium_pak(4)), ("ue3.pak", unreal_pak(3)), ("ue7.pak", unreal_pak(7)), ("ue8.pak", unreal_pak(8, 4)), ("ue9.pak", unreal_pak(9)), ("ue11.pak", unreal_pak(11)), ("test.sfl", sfl()), ("bw2.stuff", bw2stuff()), ("nf1.007", nightfire(1)), ("nf3.007", nightfire(3)), ("aow.dat", edat()), ("test.m4b", ubibf()), ("test.adf", adf()), ("ufs7.bundle", unityfs(7, 3, 3)), ("ufs6.unity3d", unityfs(6, 1, 1)), ("ufs8.bundle", unityfs(8, 0, 0, True)), ("ufs8b.bundle", unityfs(8, 2, 2)),
                    ("ufs22.bundle", unityfs(7, 3, 3, files=unity_harness_bundle())),
+                   ("unity_anim.bundle", unity_animation_fixture()),
                    ("empty8.bundle", unityfs(8, 0, 0, files=[])), ("empty6.unity3d", unityfs(6, 1, 1, files=[])),
                    ("obj17.bundle", unityfs(7, 3, 3, files=unity_objects_fixture(17))), ("obj19.bundle", unityfs(7, 3, 3, files=unity_objects_fixture(19))), ("obj21.bundle", unityfs(7, 3, 3, files=unity_objects_fixture(21, True))), ("obj22.bundle", unityfs(7, 2, 2, files=unity_objects_fixture(22))), ("obj22c.bundle", unityfs(6, 1, 1, files=unity_objects_fixture(22, True)))] + [
                    ("notree%d.bundle" % i, unityfs(7, 2, 2, files=unity_notree_fixture(i))) for i in range(4)] + [("texfmts.bundle", unityfs(7, 2, 2, files=unity_texfmts_fixture())), ("objs3.bundle", unityfs(7, 2, 2, files=unity_objs3_fixture(True))), ("objs3_notree.bundle", unityfs(7, 2, 2, files=unity_objs3_fixture(False)))] + unity_assets_fixtures() + xnb_fixtures() + __import__("rom_fixtures").all_fixtures() + [("test.lfd", lfd_fixture()), ("test.utx", ut_package_fixture()), ("flor.pak", florensia_fixture()), ("ac.forge", forge_fixture()), ("heath.nrm", nrm_fixture()), ("test.xwc", mos_xwc_fixture()), ("test.xtc", mos_xtc_fixture()), ("cnc.mix", cnc_mix_fixture()), ("ww.pak", wwpak_fixture()), ("test.asr", asura_fixtures()[0]), ("testz.asr", asura_fixtures()[1]), ("test.mrc", mrc_fixture()), ("test.lug", lionhead_fixture()), ("nox.bag", bagidx_fixtures()[0]), ("nox.idx", bagidx_fixtures()[1]), ("rom2.res", rom2res_fixture()), ("c3.pck", pck3_fixture()), ("test.h4r", h4r_fixture()), ("d3.hog", hog2_fixture()), ("mr2.bkf", bkf2_fixture()), ("test.jam", jam_fixture()), ("test.gjd", gjd7_fixtures()[0]), ("test.rl", gjd7_fixtures()[1]), ("test.dni", dni_fixture()), ("f22.dat", f22_fixture()), ("lego.dat", lego_fixture()), ("test.tex", gtex_fixture()), ("junk.zip", zip_fixture() + b"enuR" + bytes(18)), ("test.sdt", sdt_fixture()), ("test.gl", star_crusader_fixture()), ("sc.pak", star_crusader_fixture()), ("test.xcr", xcr_fixture()), ("test.cbf", cbf_fixture(False)), ("crypt.cbf", cbf_fixture(True)), ("test.wad", dawl_fixture()), ("test.dta", dta_cnt_fixtures()[0]), ("test.cnt", dta_cnt_fixtures()[1]), ("test.xwb", xwb_fixture()), ("test.win", gamemaker_fixture()), ("test.zip", zip_fixture()), ("sfx.zip", zip_fixture(b"MZ" + bytes(100))), ("test.fsb", fsb5(2, FSB_SAMPLES)), ("mpeg.fsb", fsb5(11, [(b"a", _mpeg_frames(3), 8, 2, None, 3 * 1152), (b"b", _mpeg_frames(2), 8, 2, None, 2 * 1152), (b"multi", _mpeg_frames(2, 16), 8, 6, None, 2304)], True)), ("vorbis.fsb", fsb5(15, VORBIS_SAMPLES)), ("vorbis.bank", fmod_bank(fsb5(15, VORBIS_SAMPLES))),

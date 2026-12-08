@@ -4,3 +4,14 @@
 
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "ThirdParty/doctest.h"
+
+TEST_CASE("doctest String can append itself across storage changes")
+{
+    const std::string originals[] = {"short", "abcdefghijkl", "already stored on the heap"};
+    for (const auto &original : originals)
+    {
+        doctest::String text(original);
+        text += text;
+        CHECK(std::string(text.c_str()) == original + original);
+    }
+}

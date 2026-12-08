@@ -8,7 +8,7 @@
 
 namespace Dud
 {
-constexpr int TreeCount = 16;
+constexpr int TreeCount = 17;
 // Class ID of the template i
 auto TreeClass(int i) -> int;
 // Its nodes as 'level;type;name;size;flags,...'

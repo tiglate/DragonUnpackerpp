@@ -30,11 +30,12 @@ python3 "$here/test_media.py" "$plugin" "$cli"
 python3 "$here/verify_lzo.py" "$plugin" "$cli" | tail -3
 python3 "$here/verify_lzma.py" "$plugin" "$cli" | tail -3
 # objects of the serialized files of the bundles: the listing and the MD5 of every entry vs unity_ref.py
-for f in obj17 obj19 obj21 obj22 obj22c ufs22 notree0 notree1 notree2 notree3 texfmts objs3 objs3_notree; do
-  "$cli" "$plugin" "$out/fx/$f.bundle" >"$out/$f.lst"
-  python3 "$here/verify_real.py" "$out/fx/$f.bundle" "$out/$f.lst" >"$out/$f.ver" || { cat "$out/$f.ver"; exit 1; }
+for f in obj17.bundle obj19.bundle obj21.bundle obj22.bundle obj22c.bundle ufs22.bundle notree0.bundle notree1.bundle notree2.bundle notree3.bundle texfmts.bundle objs3.bundle objs3_notree.bundle test.assets; do
+  "$cli" "$plugin" "$out/fx/$f" >"$out/$f.lst"
+  python3 "$here/verify_real.py" "$out/fx/$f" "$out/$f.lst" >"$out/$f.ver" || { cat "$out/$f.ver"; exit 1; }
   sed 's/^/unity objects: /' "$out/$f.ver"
 done
+python3 "$here/verify_unity_animation.py" "$plugin" "$cli" "$out/fx/unity_anim.bundle"
 # FMOD banks: listing and MD5 of every entry vs the python reader of verify_real.py
 for f in test.fsb mpeg.fsb test.bank vorbis.fsb vorbis.bank empty.bank; do
   "$cli" "$plugin" "$out/fx/$f" >"$out/$f.lst"
@@ -54,7 +55,7 @@ for f in lzx lzx_small font_lzx; do
   cmp -s "$out/$f.lst" "$out/$ref.lst" && echo "xnb: $f.xnb (LZX): same data as the uncompressed file" || { echo "xnb: $f.xnb: LZX data differs"; exit 1; }
 done
 # the converted textures (crunch, ETC/EAC, ASTC, 16 bits) must keep the MD5s that texture2ddecoder agreed with
-"$cli" "$plugin" "$out/fx/texfmts.bundle" | grep -v '^#' | cut -f4,5 | sed '/^$/d' >"$out/texfmts.got"
+"$cli" "$plugin" "$out/fx/texfmts.bundle" | grep -v -e '^#' -e '\.objects/Raw/' | cut -f4,5 | sed '/^$/d' >"$out/texfmts.got"
 cmp -s "$out/texfmts.got" "$here/texfmts.expected" && echo "textures: converted data unchanged" || { echo "textures: converted data differs from driver/tests/texfmts.expected"; diff "$out/texfmts.got" "$here/texfmts.expected" | head; exit 1; }
 # decoders against texture2ddecoder (skipped when it is not installed)
 "$here/verify_texdecode.sh" | tail -2

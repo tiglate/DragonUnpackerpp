@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "UnitySerial.h"
+#include "UnityAnimation.h"
 
 #include <cstring>
 
@@ -355,9 +356,9 @@ auto UnitySerialized::Load() -> bool
             if (o.TypeIdx < 0 || o.TypeIdx >= numTypes)
                 throw BadSerial();
             o.ClassID = Types[static_cast<size_t>(o.TypeIdx)].ClassID;
-            o.Start += DataOffset;
-            if (o.Start < 0 || o.Start + o.Size > _size)
+            if (o.Start < 0 || o.Start > _size - DataOffset || o.Size > _size - DataOffset - o.Start)
                 throw BadSerial();
+            o.Start += DataOffset;
         }
         return true;
     }
@@ -371,7 +372,7 @@ auto UnitySerialized::Load() -> bool
 
 void UnitySerialized::Need(int64_t pos, int64_t len) const
 {
-    if (len < 0 || pos < _objStart || pos + len > _objEnd)
+    if (len < 0 || pos < _objStart || pos > _objEnd || len > _objEnd - pos)
         throw BadSerial();
 }
 
@@ -414,9 +415,10 @@ void UnitySerialized::Walk(const std::vector<UsNode> &nodes, int i, int64_t &pos
             throw BadSerial();
         const int64_t len = static_cast<int32_t>(Le32At(buf));
         pos += 4;
-        if (len < 0 || len > MaxArray)
+        const UsNode &d = at(i + 2);
+        // Large TextAssets are byte blobs. Validate their extent without walking their bytes.
+        if (len < 0 || (len > MaxArray && (d.Size != 1 || d.EndIdx != i + 3)))
             throw BadSerial();
-        const UsNode d = at(i + 2);
         if (at(i + 2).EndIdx == i + 3 && d.Size > 0)
         {
             const int64_t bytes = len * d.Size;
@@ -594,6 +596,29 @@ auto UnitySerialized::ReadObject(const UsObject &o, UsFields &f) -> bool
     {
         return false;
     }
+}
+
+auto UnitySerialized::ReadAnimation(const UsObject &o, std::string &name, std::string &json) const -> bool
+{
+    constexpr int AnimationClipClass = 74;
+    if (o.ClassID != AnimationClipClass || o.Size <= 0 || o.Size > 8 * 1024 * 1024)
+        return false;
+    const UsType &type = Types[static_cast<size_t>(o.TypeIdx)];
+    const std::vector<UsNode> *nodes = &type.Nodes;
+    if (type.Synth && Version == 22 && UnityVersion.starts_with("2021.3."))
+    {
+        for (const auto &layout : Templates())
+            if (layout.ClassID == AnimationClipClass)
+            {
+                nodes = &layout.Nodes;
+                break;
+            }
+    }
+    if (nodes->empty())
+        return false;
+    std::vector<uint8_t> bytes(static_cast<size_t>(o.Size));
+    return _read(_base + o.Start, o.Size, bytes.data()) &&
+           ExportUnityAnimation(o, *nodes, UnityVersion, bytes, name, json);
 }
 
 auto UnitySerialized::Find(const UsFields &f, const std::string &path) -> int
