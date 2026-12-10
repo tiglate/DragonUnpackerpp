@@ -8,6 +8,7 @@
 #include "Core/SinMapPalette.h"
 #include "Core/SinPath.h"
 #include "codecs/Dm2Demo.h"
+#include "codecs/MilesPlugin.h"
 
 #include "Core/DdsDecoder.h"
 #include "Core/OutrageGraphics.h"
@@ -622,6 +623,24 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
             return result;
         }
     }
+    else if (Dud::IsMilesPluginExtension(extension))
+    {
+        if (!truncated)
+        {
+            if (auto report = Dud::DescribeMilesPlugin(bytes))
+            {
+                setReport(std::move(*report));
+                result.Kind = PreviewKind::TEXT;
+                result.Text = result.ResourceReport;
+                result.Extension = "json";
+                return result;
+            }
+        }
+        else
+        {
+            result.Message = "the plugin exceeds the preview size limit";
+        }
+    }
     else if (LooksLikeText(bytes) || (IsStructuredExtension(extension) && HasUtf16Bom(bytes)))
     {
         result.Kind = PreviewKind::TEXT;
@@ -747,6 +766,10 @@ void PreviewWorker::Run(const std::stop_token &stop)
             {
                 limit = Dud::Dm2ReportBytes;
             }
+            else if (Dud::IsMilesPluginExtension(extension))
+            {
+                limit = Dud::MilesPluginMaxBytes;
+            }
             else if (extension == "bsp" || extension == "pth")
             {
                 limit = _imageLimit.load();
@@ -849,8 +872,9 @@ void PreviewWorker::Run(const std::stop_token &stop)
             }
             else
             {
-                result.Detected = IdentifyFile(std::span<const std::byte>(bytes).first(std::min(bytes.size(), FILE_TYPE_HEAD_BYTES)),
-                                               bytes.size() < FILE_TYPE_HEAD_BYTES ? static_cast<std::int64_t>(bytes.size()) : info.Size, request.FileName);
+                const auto headLimit = Dud::IsMilesPluginExtension(extension) ? Dud::MilesPluginMaxBytes : FILE_TYPE_HEAD_BYTES;
+                result.Detected = IdentifyFile(std::span<const std::byte>(bytes).first(std::min(bytes.size(), headLimit)),
+                                               bytes.size() < headLimit ? static_cast<std::int64_t>(bytes.size()) : info.Size, request.FileName);
             }
         }
         catch (const std::exception &error)

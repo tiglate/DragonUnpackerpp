@@ -6,6 +6,7 @@
 #include "Core/SinMapPalette.h"
 #include "Core/SinPath.h"
 #include "codecs/Dm2Demo.h"
+#include "codecs/MilesPlugin.h"
 
 #include "Core/ListTemplate.h"
 
@@ -765,7 +766,25 @@ auto IdentifyZip(const Head &h) -> std::optional<DetectedType>
     return Make("zip", "ZIP archive", "zip", Cat::ARCHIVE, 95);
 }
 
-auto IdentifyPe(const Head &h) -> std::optional<DetectedType>
+auto Lower(std::string text) -> std::string;
+
+auto IdentifyMilesRole(Dud::MilesPluginRole role, int confidence) -> DetectedType
+{
+    switch (role)
+    {
+    case Dud::MilesPluginRole::Filter:
+        return Make("flt", "Miles Sound System filter (FLT)", "flt", Cat::CODE, confidence);
+    case Dud::MilesPluginRole::Codec:
+        return Make("asi", "Miles Sound System codec (ASI)", "asi", Cat::CODE, confidence);
+    case Dud::MilesPluginRole::Provider3d:
+        return Make("m3d", "Miles Sound System 3D provider (M3D)", "m3d", Cat::CODE, confidence);
+    case Dud::MilesPluginRole::Plugin:
+        break;
+    }
+    return Make("flt", "Miles Sound System plugin", "flt", Cat::CODE, confidence);
+}
+
+auto IdentifyPe(const Head &h, std::string_view fileName) -> std::optional<DetectedType>
 {
     if (!h.Is(0, "MZ"))
     {
@@ -779,6 +798,25 @@ auto IdentifyPe(const Head &h) -> std::optional<DetectedType>
     const auto characteristics = h.U16(static_cast<std::size_t>(pe) + 22);
     if ((characteristics & 0x2000) != 0)
     {
+        if (const auto role = Dud::ProbeMilesPlugin(h.Bytes(), fileName))
+        {
+            return IdentifyMilesRole(*role, 100);
+        }
+        const auto peOffset = static_cast<std::size_t>(pe);
+        if (static_cast<std::int64_t>(h.Size()) < h.FileSize() && h.U16(peOffset + 4) == 0x14c &&
+            h.U16(peOffset + 24) == 0x10b && h.U32(peOffset + 24 + 96) > 0)
+        {
+            if (const auto dot = fileName.rfind('.'); dot != std::string_view::npos && dot + 1 < fileName.size())
+            {
+                const auto ext = Lower(std::string(fileName.substr(dot + 1)));
+                if (ext == "flt")
+                    return IdentifyMilesRole(Dud::MilesPluginRole::Filter, 95);
+                if (ext == "asi")
+                    return IdentifyMilesRole(Dud::MilesPluginRole::Codec, 95);
+                if (ext == "m3d")
+                    return IdentifyMilesRole(Dud::MilesPluginRole::Provider3d, 95);
+            }
+        }
         return Make("dll", "Windows library (DLL)", "dll", Cat::CODE, 95);
     }
     return Make("exe", "Windows executable", "exe", Cat::CODE, 95);
@@ -1108,12 +1146,16 @@ auto IdentifyFile(std::span<const std::byte> bytes, std::int64_t size, std::stri
         return Make("empty", "Empty file", "", Cat::UNKNOWN, 100);
     }
     // containers that tell what they hold in a second place
-    for (const auto &special : {IdentifyRiff, IdentifyIff, IdentifyOgg, IdentifyIsoMedia, IdentifyZip, IdentifyEbmlKind, IdentifyPe})
+    for (const auto &special : {IdentifyRiff, IdentifyIff, IdentifyOgg, IdentifyIsoMedia, IdentifyZip, IdentifyEbmlKind})
     {
         if (const auto found = special(h))
         {
             return *found;
         }
+    }
+    if (const auto pe = IdentifyPe(h, fileName))
+    {
+        return *pe;
     }
     for (const auto &s : Table())
     {
