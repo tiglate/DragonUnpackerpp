@@ -346,6 +346,26 @@ TRANSLATIONS = {
         "Exportar la lista de entradas", "Esporta l'elenco delle voci", "Exporter la liste des entrées", "Liste der Einträge exportieren", "Eksportuj listę pozycji", "Экспорт списка записей",
         "导出条目列表", "エントリの一覧をエクスポート", "تصدير قائمة العناصر", "ייצוא רשימת הפריטים"),
     "Export": ("Exportar", "Esporta", "Exporter", "Exportieren", "Eksportuj", "Экспорт", "导出", "エクスポート", "تصدير", "ייצא"),
+    "Demo report as JSON…": (
+        "Informe de la demo como JSON…", "Rapporto della demo come JSON…", "Rapport de la démo en JSON…",
+        "Demo-Bericht als JSON…", "Raport dema jako JSON…", "Отчёт о демо в JSON…", "将演示报告导出为 JSON…",
+        "デモのレポートを JSON に…", "تقرير التسجيل بتنسيق JSON…", "דוח ההקלטה כ־JSON…"),
+    "Resource report as JSON…": (
+        "Informe del recurso como JSON…", "Rapporto della risorsa come JSON…", "Rapport de la ressource en JSON…",
+        "Ressourcenbericht als JSON…", "Raport zasobu jako JSON…", "Отчёт о ресурсе в JSON…", "将资源报告导出为 JSON…",
+        "リソースのレポートを JSON に…", "تقرير المورد بتنسيق JSON…", "דוח המשאב כ־JSON…"),
+    "Map entities as ENT…": (
+        "Entidades del mapa como ENT…", "Entità della mappa come ENT…", "Entités de la carte en ENT…",
+        "Kartenentitäten als ENT…", "Encje mapy jako ENT…", "Объекты карты в ENT…", "将地图实体导出为 ENT…",
+        "マップのエンティティを ENT に…", "كيانات الخريطة بتنسيق ENT…", "ישויות המפה כ־ENT…"),
+    "Current pose as OBJ…": (
+        "Pose actual como OBJ…", "Posa corrente come OBJ…", "Pose actuelle en OBJ…", "Aktuelle Pose als OBJ…",
+        "Bieżąca poza jako OBJ…", "Текущая поза в OBJ…", "将当前姿势导出为 OBJ…", "現在のポーズを OBJ に…",
+        "الوضعية الحالية بتنسيق OBJ…", "התנוחה הנוכחית כ־OBJ…"),
+    "Animation as glTF…": (
+        "Animación como glTF…", "Animazione come glTF…", "Animation en glTF…", "Animation als glTF…",
+        "Animacja jako glTF…", "Анимация в glTF…", "将动画导出为 glTF…", "アニメーションを glTF に…",
+        "الحركة بتنسيق glTF…", "הנפשה כ־glTF…"),
     "Cannot write %1": ("No se puede escribir %1", "Impossibile scrivere %1", "Impossible d'écrire %1", "%1 kann nicht geschrieben werden", "Nie można zapisać %1", "Не удалось записать %1", "无法写入 %1", "%1 に書き込めません", "تعذّرت الكتابة إلى %1", "לא ניתן לכתוב את %1"),
     "%1 entries written to %2": (
         "%1 entradas escritas en %2", "%1 voci scritte in %2", "%1 entrées écrites dans %2", "%1 Einträge in %2 geschrieben", "Zapisano %1 pozycji do %2", "Записей в %2: %1", "已将 %1 个条目写入 %2", "%1 件のエントリを %2 に書き込みました",
@@ -446,6 +466,11 @@ TRANSLATIONS = {
     "Cannot decode the image": (
         "No se puede decodificar la imagen", "Impossibile decodificare l'immagine", "Impossible de décoder l'image", "Das Bild kann nicht dekodiert werden", "Nie można zdekodować obrazu", "Не удалось декодировать изображение",
         "无法解码图像", "画像をデコードできません", "تعذّر فك ترميز الصورة", "לא ניתן לפענח את התמונה"),
+    "Cannot decode the font": (
+        "No se puede decodificar la fuente", "Impossibile decodificare il carattere", "Impossible de décoder la police", "Die Schrift kann nicht dekodiert werden", "Nie można zdekodować czcionki", "Не удалось декодировать шрифт",
+        "无法解码字体", "フォントをデコードできません", "تعذّر فك ترميز الخط", "לא ניתן לפענח את הגופן"),
+    "Font family": ("Familia tipográfica", "Famiglia di caratteri", "Famille de polices", "Schriftfamilie", "Rodzina czcionek", "Семейство шрифтов", "字体系列", "フォントファミリー", "عائلة الخط", "משפחת גופנים"),
+    "Sample text": ("Texto de muestra", "Testo di esempio", "Texte d’exemple", "Beispieltext", "Przykładowy tekst", "Пример текста", "示例文本", "サンプルテキスト", "نص نموذجي", "טקסט לדוגמה"),
     "Text": ("Texto", "Testo", "Texte", "Text", "Tekst", "Текст", "文本", "テキスト", "نص", "טקסט"),
     "Hex dump": ("Volcado hexadecimal", "Dump esadecimale", "Vidage hexadécimal", "Hexdump", "Zrzut szesnastkowy", "Шестнадцатеричный дамп", "十六进制转储", "16 進ダンプ", "تفريغ سداسي عشري", "תוכן הקסדצימלי"),
     "Sound": ("Sonido", "Suono", "Son", "Ton", "Dźwięk", "Звук", "声音", "サウンド", "صوت", "צליל"),
@@ -456,6 +481,19 @@ TRANSLATIONS = {
 }
 
 PT_BR = {
+    "Resource report as JSON…": "Relatório do recurso como JSON…",
+    "Map entities as ENT…": "Entidades do mapa como ENT…",
+    "Details": "Detalhes",
+    "Preview": "Visualização",
+    "Demo report as JSON…": "Relatório da demo como JSON…",
+    "Export": "Exportar",
+    "Cannot write %1": "Não foi possível gravar %1",
+    "Current pose as OBJ…": "Pose atual como OBJ…",
+    "Animation as glTF…": "Animação como glTF…",
+    "Cannot decode the font": "Não foi possível decodificar a fonte",
+    "Font family": "Família da fonte",
+    "Sample text": "Texto de exemplo",
+    "Size": "Tamanho",
     "Reset Layout": "&Restaurar layout",
     "Dock Panels": "&Acoplar painéis",
     "Dock Viewer": "Acoplar visualizador",
@@ -1050,6 +1088,18 @@ TRANSLATIONS.update({
         '归档驱动已打开 %1', 'アーカイブドライバーが %1 を開きました',
         'فتح برنامج تشغيل الأرشيف %1', 'מנהל ההתקן לארכיונים פתח את %1',
     ),
+    'Archive driver did not recognize the input. Searched raw bytes.': (
+        'El controlador no reconoció el archivo. Se examinaron los bytes sin procesar.',
+        'Il driver non ha riconosciuto il file. Sono stati esaminati i byte grezzi.',
+        'Le pilote n’a pas reconnu le fichier. Les octets bruts ont été analysés.',
+        'Der Archivtreiber hat die Datei nicht erkannt. Die Rohdaten wurden durchsucht.',
+        'Sterownik nie rozpoznał pliku. Przeszukano surowe bajty.',
+        'Драйвер не распознал файл. Поиск выполнен по исходным байтам.',
+        '归档驱动未识别此文件。已扫描原始字节。',
+        'アーカイブドライバーがファイルを認識できませんでした。生データを検索しました。',
+        'لم يتعرّف برنامج تشغيل الأرشيف على الملف. جرى فحص البايتات الأولية.',
+        'מנהל ההתקן לא זיהה את הקובץ. בוצע חיפוש בבתים הגולמיים.',
+    ),
     '%1 streams decoded · %2 decode failures · %3 scan limits reached': (
         '%1 flujos decodificados · %2 errores de decodificación · %3 límites de análisis alcanzados', '%1 flussi decodificati · %2 errori di decodifica · %3 limiti di scansione raggiunti',
         '%1 flux décodés · %2 échecs de décodage · %3 limites d’analyse atteintes', '%1 Datenströme dekodiert · %2 Dekodierfehler · %3 Suchlimits erreicht',
@@ -1094,6 +1144,7 @@ PT_BR.update({
     'Checking decoded content…': 'Verificando conteúdo decodificado…',
     '%1 signature matches tested · %2 rejected · %3 below minimum': '%1 assinaturas verificadas · %2 rejeitadas · %3 abaixo do mínimo',
     'Archive driver opened %1': 'O driver abriu o arquivo %1',
+    'Archive driver did not recognize the input. Searched raw bytes.': 'O driver não reconheceu o arquivo. A busca examinou os bytes brutos.',
     '%1 streams decoded · %2 decode failures · %3 scan limits reached': '%1 fluxos decodificados · %2 falhas de decodificação · %3 limites atingidos',
     ' · %1 byte ranges saved to %2': ' · %1 intervalos de bytes salvos em %2',
     ' · HRF requires byte ranges in the original file': ' · O formato HRF exige intervalos de bytes no arquivo original',

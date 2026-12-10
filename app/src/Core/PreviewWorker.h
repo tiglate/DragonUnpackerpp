@@ -32,6 +32,7 @@ enum class PreviewKind
     NONE,
     IMAGE,      // Image holds the pixels
     IMAGE_FILE, // Bytes hold an image file that the interface decodes (png, jpg, bmp, gif)
+    FONT,       // Bytes hold a complete TrueType or OpenType font
     TEXT,
     MESH, // Mesh holds the geometry of an OBJ file
     MODEL, // Scene holds a Descent 3 model (textures, pose and effects are drawn by the viewer)
@@ -61,6 +62,12 @@ struct PreviewResult
     std::string Extension; // lower case, without the dot
     std::string Message;   // a short note ("truncated", why there is no preview...)
     std::string Text;      // TEXT and HEX
+    std::string ModelName; // file stem for SiN model exports
+    std::string DemoName;  // file stem for DM2 reports
+    std::string ResourceName; // file stem for a map resource report
+    std::string ResourceReport; // JSON companion to a visual preview
+    std::string MapEntities; // original BSP entity text for export
+    bool TextTruncated{false};
     DecodedImage Image;
     std::shared_ptr<const Mesh> Geometry;
     std::shared_ptr<const OofScene> Scene;
@@ -110,6 +117,7 @@ class PreviewWorker
 
     static constexpr std::size_t MAX_IMAGE_BYTES = 64U * 1024 * 1024;
     static constexpr std::size_t MAX_AUDIO_BYTES = 128U * 1024 * 1024;
+    static constexpr std::size_t MAX_FONT_BYTES = 64U * 1024 * 1024;
     static constexpr std::size_t MAX_TEXT_BYTES = 1U * 1024 * 1024;
     static constexpr std::size_t HEX_BYTES = 16U * 1024;
 

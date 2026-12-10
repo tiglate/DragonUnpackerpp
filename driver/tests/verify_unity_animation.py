@@ -13,14 +13,18 @@ def main(plugin, cli, archive):
     listing = subprocess.check_output([cli, plugin, archive, "list"], text=True)
     rows = [row.split("\t", 4) for row in listing.splitlines()[1:]]
     clips = [row for row in rows if "/AnimationClip/" in row[4]]
-    assert len(clips) == 2, clips
-    assert len([row for row in rows if "/Raw/74/" in row[4]]) == 3
+    assert len(clips) == 3, clips
+    assert len([row for row in rows if "/Raw/74/" in row[4]]) == 4
     assert any(row[4].endswith("/TextAsset/Sound archive.bank") for row in rows)
     export = extract_json(plugin, cli, archive, clips[0])
     stripped = extract_json(plugin, cli, archive, clips[1])
     assert stripped["clip"]["m_Name"] == "Stripped clip"
     assert stripped["clip"]["m_SampleRate"] == 16.0
     assert stripped["unityVersion"] == "2021.3.45f2"
+    stripped2018 = extract_json(plugin, cli, archive, clips[2])
+    assert stripped2018["pathId"] == "5"
+    assert stripped2018["unityVersion"] == "2018.4.32f1"
+    assert stripped2018["clip"] == stripped["clip"]
     check_animated_clip(export)
     print("Unity animation JSON: OK")
 

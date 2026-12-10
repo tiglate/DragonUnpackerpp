@@ -149,6 +149,11 @@
 <context>
     <name>Dup::Ui::HyperRipperDialog</name>
     <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="483" />
+        <source>Archive driver did not recognize the input. Searched raw bytes.</source>
+        <translation>Sterownik nie rozpoznał pliku. Przeszukano surowe bajty.</translation>
+    </message>
+    <message>
         <location filename="../src/Ui/HyperRipperDialog.cpp" line="71" />
         <source>Leave out the formats that give many false positives</source>
         <translation>Pomiń formaty dające wiele fałszywych trafień</translation>
@@ -1470,6 +1475,27 @@ Sterownik: %1, formatów: %2
         <translation>Odtwórz</translation>
     </message>
     <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="70" />
+        <source>Resource report as JSON…</source>
+        <translation>Raport zasobu jako JSON…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="71" />
+        <source>Map entities as ENT…</source>
+        <translation>Encje mapy jako ENT…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
+        <source>Preview</source>
+        <translation>Podgląd</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="477" />
+        <source>Details</source>
+        <translation>Szczegóły</translation>
+    </message>
+    <message>
         <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
         <source>Zoom out (Ctrl+wheel down, -)</source>
         <translation>Pomniejsz (Ctrl+kółko w dół, -)</translation>
@@ -1559,6 +1585,53 @@ Sterownik: %1, formatów: %2
         <location filename="../src/Ui/PreviewPanel.cpp" line="249" />
         <source>No preview (%1)</source>
         <translation>Brak podglądu (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="93" />
+        <source>Font family</source>
+        <translation>Rodzina czcionek</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="95" />
+        <source>Size</source>
+        <translation>Rozmiar</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="99" />
+        <source>Sample text</source>
+        <translation>Przykładowy tekst</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="379" />
+        <source>Cannot decode the font</source>
+        <translation>Nie można zdekodować czcionki</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="64" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="299" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="310" />
+        <source>Export</source>
+        <translation>Eksportuj</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="67" />
+        <source>Current pose as OBJ…</source>
+        <translation>Bieżąca poza jako OBJ…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="68" />
+        <source>Animation as glTF…</source>
+        <translation>Animacja jako glTF…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="310" />
+        <source>Cannot write %1</source>
+        <translation>Nie można zapisać %1</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="69" />
+        <source>Demo report as JSON…</source>
+        <translation>Raport dema jako JSON…</translation>
     </message>
 </context>
 <context>

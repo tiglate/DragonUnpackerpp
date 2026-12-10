@@ -423,7 +423,7 @@ const char *const TreeTexts[TreeCountInc] = {
     "float;length;4;0,4;int;parentId;4;0,4;ColorRGBA;color;4;0,5;unsigned int;rgba;4;1,1;vector;m_Scripta"
     "bleObjects;-1;32768,2;Array;Array;-1;16384,3;int;size;4;0,3;PPtr<MonoBehaviour>;data;12;0,4;int;m_Fi"
     "leID;4;8388609,4;SInt64;m_PathID;8;8388609",
-    // class 74, serialized [22], Unity 2021.3.45f2
+    // class 74, serialized [17, 22], Unity 2018.4.32f1, 2021.3.45f2
     "0;AnimationClip;Base;-1;32768,1;string;m_Name;-1;557057,2;Array;Array;-1;540673,3;int;size;4;524289,"
     "3;char;data;1;524289,1;bool;m_Legacy;1;0,1;bool;m_Compressed;1;16,1;bool;m_UseHighQualityCurve;1;164"
     "00,1;vector;m_RotationCurves;-1;32769,2;Array;Array;-1;49153,3;int;size;4;1,3;QuaternionCurve;data;-"

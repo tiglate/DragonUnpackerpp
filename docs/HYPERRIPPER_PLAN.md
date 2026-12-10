@@ -36,6 +36,14 @@ Scans and extraction ran on temporary copies. Each raw result below is a contain
 
 Deep scan added zero results on this sample. The run exposed duplicate listings for uppercase image extensions and for samples the FMOD driver had already opened from an embedded FSB. Regression tests cover both cases and distinguish rejected zlib signature guesses from decode failures.
 
+### Shovel Knight Showdown
+
+The PAK driver checks both offset tables and the case-sensitive filename hashes. HyperRipper opens named ANB entries and exposes their stored textures as TGA and their animation metadata as JSON. The metadata records palette indexes and frame timing. Original ANB bytes are available alongside the decoded exports.
+
+On the installed Steam copy of `battle_global_free.pak`, the normal scan found 244 named ANBs, 5,561 textures, and 244 metadata files. A copy with its filename-table pointer damaged yielded the same texture and metadata counts. In that case HyperRipper used the preceding PAK record and the ANB root structure to establish each payload's extent, and used physical offsets in the result paths.
+
+When only a framed little-endian wfLZ stream survives, HyperRipper can extract its decoded bytes and scan those bytes for assets. Texture dimensions and palette information come from the surrounding ANB record. Palette swaps and the composition of texture pieces into full animation frames remain outside this implementation.
+
 ## Corpus-driven follow-up
 
 Add format profiles for headerless assets once a sample supplies evidence such as valid offset tables, repeated record layouts, or neighboring length fields. Add compressors and container variants based on the files that still return zero. A valid signature with an indeterminate end can be presented as a candidate when the format supplies enough evidence for a useful preview.

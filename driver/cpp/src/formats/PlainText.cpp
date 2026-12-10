@@ -13,6 +13,7 @@ namespace Dud
 namespace
 {
 constexpr auto TextMasks = "*.TXT;*.BAT;*.ERR;*.RST;*.SND";
+constexpr auto StructuredMasks = "*.JSON;*.XML;*.YAML;*.YML";
 constexpr auto DiskMasks = "*.1;*.2";
 
 class PlainTextArchive : public Archive
@@ -29,9 +30,14 @@ class PlainTextArchive : public Archive
             return file.Size() == 3 && StartsWith(file, "!\r\n");
         }
         const bool extensionless = ExtensionMatches("*", file.Path());
-        if ((!extensionless && !ExtensionMatches(TextMasks, file.Path())) || file.Size() == 0)
+        const bool structured = ExtensionMatches(StructuredMasks, file.Path());
+        if ((!structured && !extensionless && !ExtensionMatches(TextMasks, file.Path())) || file.Size() == 0)
             return false;
 
+        file.Seek(0);
+        if (structured && file.Size() >= 2 && file.Size() % 2 == 0 &&
+            (StartsWith(file, "\xFF\xFE") || StartsWith(file, "\xFE\xFF")))
+            return true;
         file.Seek(0);
         std::array<uint8_t, 4096> buffer;
         bool multiline = false;
@@ -42,7 +48,7 @@ class PlainTextArchive : public Archive
             for (size_t i = 0; i < size; ++i)
             {
                 const auto c = buffer[i];
-                if (!((c >= 32 && c < 127) || c == '\t' || c == '\r' || c == '\n'))
+                if (!((c >= 32 && c < 127) || (structured && c >= 128) || c == '\t' || c == '\r' || c == '\n'))
                     return false;
                 multiline |= c == '\n';
             }
@@ -61,7 +67,7 @@ class PlainTextArchive : public Archive
 
 void RegisterPlainText()
 {
-    Register<PlainTextArchive>("*.TXT;*.BAT;*.ERR;*.RST;*.SND;*.1;*.2",
-                               "Plain ASCII text (*.TXT, *.BAT, *.ERR, *.RST, *.SND, *.1, *.2)");
+    Register<PlainTextArchive>("*.TXT;*.BAT;*.ERR;*.RST;*.SND;*.1;*.2;*.JSON;*.XML;*.YAML;*.YML",
+                               "Plain text (*.TXT, *.BAT, *.ERR, *.RST, *.SND, *.1, *.2, *.JSON, *.XML, *.YAML, *.YML)");
 }
 } // namespace Dud

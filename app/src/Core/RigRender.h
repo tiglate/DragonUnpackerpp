@@ -30,8 +30,10 @@ struct RigCamera
 /// times the UvSize of the part are texels, repeating), plain gray otherwise.
 /// textures holds the picture of each part of the scene (nullptr or missing: plain gray).
 [[nodiscard]] auto RenderRig(const RigScene &scene, const std::vector<RigJointPose> &pose, const RigCamera &camera, std::uint32_t width,
-                             std::uint32_t height, std::array<std::uint8_t, 3> background, const std::vector<const DecodedImage *> &textures) -> DecodedImage;
+                             std::uint32_t height, std::array<std::uint8_t, 3> background, const std::vector<const DecodedImage *> &textures,
+                             double seconds = 0) -> DecodedImage;
 /// The same with one picture for every part.
 [[nodiscard]] auto RenderRig(const RigScene &scene, const std::vector<RigJointPose> &pose, const RigCamera &camera, std::uint32_t width,
-                             std::uint32_t height, std::array<std::uint8_t, 3> background, const DecodedImage *texture) -> DecodedImage;
+                             std::uint32_t height, std::array<std::uint8_t, 3> background, const DecodedImage *texture,
+                             double seconds = 0) -> DecodedImage;
 } // namespace Dup::Core

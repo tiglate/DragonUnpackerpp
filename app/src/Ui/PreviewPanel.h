@@ -12,11 +12,14 @@
 #include <optional>
 
 class QAudioOutput;
+class QAction;
+class QComboBox;
 class QLabel;
 class QMediaPlayer;
 class QPlainTextEdit;
 class QPushButton;
 class QSlider;
+class QSpinBox;
 class QStackedWidget;
 class QToolButton;
 class QVideoWidget;
@@ -27,8 +30,9 @@ class ImageViewer;
 class MeshViewer;
 class ModelViewer;
 class RigViewer;
+class StructuredText;
 
-/// The "Viewer" panel: shows what the preview worker prepared (image, text, hex dump, sound player or a message).
+/// The "Viewer" panel: shows the preview prepared by the worker.
 class PreviewPanel : public QWidget
 {
     Q_OBJECT
@@ -68,6 +72,15 @@ class PreviewPanel : public QWidget
     void DescriptionChanged(const QString &description);
 
   private:
+    void UpdateFontSample();
+    void UnloadFont();
+    void ExportSinModel(bool animated);
+    void ExportDemoReport();
+    void ExportResourceReport();
+    void ExportMapEntities();
+    void ClearResourceReport();
+    [[nodiscard]] auto ChooseExportPath(const QString &name, const QString &suffix, const QString &filter) -> QString;
+    void WriteExport(const QString &path, std::string_view contents);
     void ShowMedia(const Core::PreviewResult &result);
     void StopMedia();
 
@@ -78,6 +91,13 @@ class PreviewPanel : public QWidget
     ModelViewer *_model;
     RigViewer *_rig;
     QPlainTextEdit *_text;
+    StructuredText *_structuredText;
+    QWidget *_fontPage;
+    QComboBox *_fontFamily;
+    QSpinBox *_fontSize;
+    QPlainTextEdit *_fontSample;
+    int _fontId{-1};
+    QString _fontStyle;
     QLabel *_message;
     QWidget *_audioPage;
     QLabel *_audioInfo;
@@ -90,6 +110,21 @@ class PreviewPanel : public QWidget
     bool _mediaLoaded{false};
     QString _description;
     QLabel *_note;
+    QToolButton *_export;
+    QToolButton *_details;
+    QAction *_exportObj;
+    QAction *_exportGltf;
+    QAction *_exportDemo;
+    QAction *_exportResource;
+    QAction *_exportEntities;
+    std::shared_ptr<const Core::RigScene> _sinScene;
+    QString _sinName;
+    std::string _demoReport;
+    QString _demoName;
+    std::string _resourceReport;
+    std::string _mapEntities;
+    QString _resourceName;
+    QWidget *_visualPage{nullptr};
     std::optional<double> _modelPose;
     std::optional<int> _modelAnimation;
 };

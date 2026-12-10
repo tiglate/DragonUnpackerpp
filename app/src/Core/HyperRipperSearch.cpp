@@ -59,6 +59,7 @@ constexpr std::size_t MAX_DECODED_ITEM = 64 * 1024 * 1024;
 constexpr std::size_t MAX_DECODED_TOTAL = 256 * 1024 * 1024;
 constexpr std::uint32_t MAX_STREAM_ATTEMPTS = 8192;
 constexpr int MAX_DEPTH = 3;
+constexpr std::array<const char *, 5> EmbeddedTypes{"ZIP", "FSB5", "UNITYFS", "SHOVELANB", "WFLZ"};
 
 class MemoryReader final : public RipReader
 {
@@ -189,39 +190,55 @@ class RipSearch
 
     auto Run(const std::filesystem::path &path, const std::function<void(std::int64_t, std::int64_t)> &progress) -> RipReport
     {
-        const FileReader reader(path);
-        if (progress)
-        {
-            progress(0, reader.Size());
-        }
         if (_driver != nullptr && !_stop.stop_requested())
         {
             ReadArchive(std::make_shared<DriverArchiveSource>(*_driver, path), {}, 0);
         }
-        ScanSource(reader, {}, {}, 0, progress);
+        if (_options.ScanSignatures && !_stop.stop_requested())
+        {
+            try
+            {
+                const FileReader reader(path);
+                if (progress)
+                    progress(0, reader.Size());
+                if (_report.Diagnostics.ArchiveFormat != "SHOVELANB" || _options.DeepScan || !_options.SkipInsideFound)
+                    ScanSource(reader, {}, {}, 0, progress);
+                else if (progress)
+                    progress(reader.Size(), reader.Size());
+            }
+            catch (const std::runtime_error &error)
+            {
+                if (_report.Diagnostics.ArchiveFormat.empty())
+                    throw;
+                RecordArchiveError(std::string("Raw scan failed: ") + error.what());
+            }
+        }
         return std::move(_report);
     }
 
   private:
-    void ReadArchive(const std::shared_ptr<const ArchiveSource> &source, const std::string &parent, int depth,
-                     std::optional<std::int64_t> physicalBase = {})
+    auto ReadArchive(const std::shared_ptr<const ArchiveSource> &source, const std::string &parent, int depth,
+                     std::optional<std::int64_t> physicalBase = {}) -> bool
     {
         try
         {
             const auto archive = source->Open();
-            const bool soundBank = archive->GetFormatId() == "FSB5";
+            const auto &format = archive->GetFormatId();
+            const bool soundBank = format == "FSB5";
+            const bool animation = format == "SHOVELANB";
             if (depth == 0)
             {
                 _report.Diagnostics.ArchiveFormat = archive->GetFormatId();
             }
             for (std::int64_t index = 0; index < archive->GetEntryCount() && !_stop.stop_requested(); ++index)
             {
-                if (_archiveEntries == 100000)
+                if (depth != 0 && _embeddedEntries == 100000)
                 {
                     ++_report.Diagnostics.LimitsReached;
                     break;
                 }
-                ++_archiveEntries;
+                if (depth != 0)
+                    ++_embeddedEntries;
                 const auto entry = archive->GetEntry(index);
                 if (entry.Size < 0)
                 {
@@ -249,7 +266,10 @@ class RipSearch
                 const auto entryPath = parent + name;
                 const auto dot = name.find_last_of(".\\");
                 const auto extension = dot != std::string::npos && name[dot] == '.' ? name.substr(dot + 1) : std::string{};
-                RippedFile file(entry.Offset, entry.Size, archive->GetFormatId(), extension);
+                // A nested ANB's source entry is already represented by the parent archive or the carved range.
+                if (animation && depth != 0 && HasExtension(name, "anb"))
+                    continue;
+                RippedFile file(entry.Offset, entry.Size, format, extension);
                 file.SourcePath = entryPath;
                 file.Archive = source;
                 file.EntryIndex = index;
@@ -257,7 +277,10 @@ class RipSearch
                 file.DataY = entry.DataY;
                 _report.Files.push_back(std::move(file));
 
-                if (entry.Size == 0)
+                // The ANB driver lists its decoded textures directly. Searching those again spends the decoding
+                // budget on known pixel data, and searching its source entry would reopen the same ANB.
+                if (entry.Size == 0 || animation || !_options.ScanSignatures ||
+                    (format == "UnityAssetsStream" && name.starts_with("source\\")))
                 {
                     continue;
                 }
@@ -267,16 +290,21 @@ class RipSearch
                     continue;
                 }
                 ++_entryScans;
-                ReadEntry(*archive, index, entryPath, depth + 1);
+                if (ReadEntry(*archive, index, entryPath, depth + 1) && depth == 0 && format == "SHOVELPAK")
+                    _openedAnimations.emplace(entry.Offset, entry.Size);
             }
+            return true;
         }
         catch (const Dudi7::Error &error)
         {
-            if (depth != 0 || error.GetStatus() != DUDI7_ERR_NOTFORMAT)
+            if (depth == 0 && error.GetStatus() == DUDI7_ERR_NOTFORMAT)
+                _report.Diagnostics.ArchiveUnrecognized = true;
+            else
             {
                 RecordArchiveError(error.what());
             }
         }
+        return false;
     }
 
     void RecordArchiveError(std::string error)
@@ -293,7 +321,7 @@ class RipSearch
         return std::min(MAX_DECODED_ITEM, _decodeBudget);
     }
 
-    void ReadEntry(const Dudi7::IArchive &archive, std::int64_t index, const std::string &path, int depth)
+    auto ReadEntry(const Dudi7::IArchive &archive, std::int64_t index, const std::string &path, int depth) -> bool
     {
         const auto limit = DecodeLimit();
         auto bytes = std::make_shared<std::vector<std::byte>>();
@@ -312,13 +340,21 @@ class RipSearch
         }
         else if (status == DUDI7_OK)
         {
-            ScanSource(MemoryReader(*bytes), bytes, path, depth);
+            if (archive.GetFormatId() == "WFLZ")
+                ++_report.Diagnostics.DecodedStreams;
+            const MemoryReader reader(*bytes);
+            if (_driver != nullptr && HasExtension(path, "anb") && bytes->size() >= 4 &&
+                std::memcmp(bytes->data(), "YCSN", 4) == 0 &&
+                ReadEmbedded(reader, RippedFile(0, reader.Size(), "SHOVELANB", "anb"), path, depth))
+                return true;
+            ScanSource(reader, bytes, path, depth);
         }
         else if (!_stop.stop_requested())
         {
             const char *reason = status == DUDI7_ERR_UNSUPPORTED ? "unsupported archive entry encoding" : "archive entry extraction failed";
             RecordArchiveError(path + " — " + reason + " (" + std::to_string(status) + ")");
         }
+        return false;
     }
 
     void ScanSource(const RipReader &reader, const std::shared_ptr<const std::vector<std::byte>> &bytes, const std::string &parent,
@@ -331,7 +367,7 @@ class RipSearch
         auto options = _options;
         if (_driver != nullptr && !options.Types.empty())
         {
-            options.Types.insert({"ZIP", "FSB5", "UNITYFS"});
+            options.Types.insert(EmbeddedTypes.begin(), EmbeddedTypes.end());
         }
         auto files = HyperRipper::Scan(reader, options, progress, _stop, &_report.Diagnostics);
         std::vector<std::pair<std::int64_t, std::int64_t>> ranges;
@@ -345,7 +381,9 @@ class RipSearch
             {
                 ranges.emplace_back(file.Offset, file.Offset + file.Size);
             }
-            const bool container = file.Type == "ZIP" || file.Type == "FSB5" || file.Type == "UNITYFS";
+            if (depth == 0 && file.Type == "SHOVELANB" && _openedAnimations.contains({file.Offset, file.Size}))
+                continue;
+            const bool container = std::ranges::find(EmbeddedTypes, file.Type) != EmbeddedTypes.end();
             const bool isRootArchive = container && depth == 0 && file.Offset == 0 && file.Size == reader.Size() &&
                                        !_report.Diagnostics.ArchiveFormat.empty();
             const auto position = file.Type + "@" + std::to_string(file.Offset);
@@ -374,13 +412,13 @@ class RipSearch
         }
     }
 
-    void ReadEmbedded(const RipReader &reader, const RippedFile &file, const std::string &path, int depth)
+    auto ReadEmbedded(const RipReader &reader, const RippedFile &file, const std::string &path, int depth) -> bool
     {
         if (depth > MAX_DEPTH || _embeddedAttempts == 256 ||
             static_cast<std::uint64_t>(file.Size) > std::min(MAX_DECODED_ITEM, _embeddedBudget))
         {
             ++_report.Diagnostics.LimitsReached;
-            return;
+            return false;
         }
         ++_embeddedAttempts;
         _embeddedBudget -= static_cast<std::size_t>(file.Size);
@@ -390,13 +428,14 @@ class RipSearch
             source->Write(reader, file.Offset, file.Size, _stop);
             if (!_stop.stop_requested())
             {
-                ReadArchive(source, path + "\\", depth, depth == 1 ? std::optional(file.Offset) : std::nullopt);
+                return ReadArchive(source, path + "\\", depth, depth == 1 ? std::optional(file.Offset) : std::nullopt);
             }
         }
         catch (const std::exception &error)
         {
             RecordArchiveError(error.what());
         }
+        return false;
     }
 
     auto Inflate(const RipReader &reader, std::int64_t start, bool gzip) -> DecodedStream
@@ -533,13 +572,14 @@ class RipSearch
     const std::stop_token &_stop;
     RipReport _report;
     std::set<std::tuple<std::int64_t, std::int64_t, std::string>> _rootSamples;
+    std::set<std::pair<std::int64_t, std::int64_t>> _openedAnimations;
     std::size_t _decodeBudget{MAX_DECODED_TOTAL};
     std::size_t _compressedBudget{MAX_DECODED_TOTAL};
     std::size_t _embeddedBudget{MAX_DECODED_TOTAL};
     std::uint32_t _streamAttempts{0};
     std::uint32_t _embeddedAttempts{0};
     std::uint32_t _entryScans{0};
-    std::uint32_t _archiveEntries{0};
+    std::uint32_t _embeddedEntries{0};
 };
 } // namespace
 

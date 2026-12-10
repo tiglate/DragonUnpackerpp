@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
     dudi7_driver_info di; memset(&di, 0, sizeof di);
     CHECK(DrvInfo(&di) == DUDI7_OK);
     CHECK(di.struct_size == sizeof di);
-    CHECK(di.format_count == 149 && di.name && !strcmp(di.name, "Default Driver"));
+    CHECK(di.format_count == 153 && di.name && !strcmp(di.name, "Default Driver"));
     dudi7_format_info fi; memset(&fi, 0, sizeof fi);
     CHECK(FmtInfo(0, &fi) == DUDI7_OK && fi.struct_size == sizeof fi);
     CHECK(fi.extensions && !strcmp(fi.extensions, "*.PAK"));
@@ -88,6 +88,7 @@ int main(int argc, char **argv) {
     /* n entries; pay[i] = index of the payload (24 bytes, 76800 bytes, empty) of entry i, -1: only the name is checked */
     static const struct { const char *file, *id, *sep; int n; const char *names[24]; int pay[24]; int flags; } fx[] = {
         { "test.pak",  "PACK",  "/",  3, { "hello.txt", "sub/dir/data.bin", "empty.dat" }, { 0, 1, 2 } },
+        { "shovel.pak", "SHOVELPAK", "/", 3, { "HUD/Head.txt", "Sprites/sub/Data.bin", "empty.dat" }, { 0, 1, 2 } },
         { "test.iwad", "IWAD",  "",   3, { "HELLO", "DATA", "EMPTY" }, { 0, 1, 2 } },
         { "test.pwad", "PWAD",  "",   3, { "HELLO", "DATA", "EMPTY" }, { 0, 1, 2 } },
         { "test.wad2", "WAD2",  "",   3, { "HELLO.pal", "DATA.mm", "EMPTY.pcp" }, { 0, 1, 2 } },
@@ -188,6 +189,10 @@ int main(int argc, char **argv) {
           "objects/Raw/28/3.bin", "objects/Raw/49/4.bin", "objects/Raw/83/5.bin", "objects/Raw/128/6.bin", "objects/Raw/1/7.bin",
           "source/test.assets", "source/test.assets.resS", "source/test.assets.resource" },
           { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 } },
+        { "test.assets.resS", "UnityAssetsStream", "/", 2, { "objects/Texture2D/dxt5.dds", "source/test.assets.resS" }, { -1, -1 } },
+        { "sin-demo.dm2", "DM2", "/", 2, { "demo.json", "source/sin-demo.dm2" }, { -1, -1 } },
+        { "q2-demo.dm2", "DM2", "/", 2, { "demo.json", "source/q2-demo.dm2" }, { -1, -1 } },
+        { "test.assets.resource", "UnityAssetsStream", "/", 2, { "objects/AudioClip/snd.fsb", "source/test.assets.resource" }, { -1, -1 } },
         { "test.wad", "DAWL", "\\", 3, { "XML\\30-00000001-00000000-00000000.xml", "Textures\\4\\4-00000002-00000000-00000000.tga", "99-00000003-00000000-00000000.063" }, { 0, 1, 2 } },
         { "test.dta", "DTA/CNT", "\\", 2, { "data\\hello.txt", "data\\data.bin" }, { 0, 1 } },
         { "test.cbf",  "CBF0", "\\", 3, { "hello.txt", "data.bin", "empty.dat" }, { 0, 1, 2 } },
@@ -309,8 +314,24 @@ int main(int argc, char **argv) {
         CHECK(Close(a) == DUDI7_OK);
     }
 
-    /* RNC: a single entry, unpacked on extraction (methods 1 and 2) */
+    /* Shovel Knight: an exact empty header is valid, invalid directory records are rejected. */
     char path[512];
+    snprintf(path, sizeof path, "%s/shovel_empty.pak", argv[2]);
+    a = NULL;
+    CHECK(Open(path, 0, &a) == DUDI7_OK && a);
+    if (a) {
+        dudi7_archive_info ai;
+        CHECK(ArcInfo(a, &ai) == DUDI7_OK && ai.entry_count == 0 && !strcmp(ai.format_id, "SHOVELPAK"));
+        CHECK(Close(a) == DUDI7_OK);
+    }
+    const char *bad_paks[] = { "shovel_bad_hash.pak", "shovel_bad_range.pak" };
+    for (size_t i = 0; i < sizeof bad_paks / sizeof bad_paks[0]; i++) {
+        snprintf(path, sizeof path, "%s/%s", argv[2], bad_paks[i]);
+        a = NULL;
+        CHECK(Open(path, 0, &a) == DUDI7_ERR_NOTFORMAT && a == NULL);
+    }
+
+    /* RNC: a single entry, unpacked on extraction (methods 1 and 2) */
     snprintf(path, sizeof path, "%s/payload.bin", argv[2]);
     FILE *pf = fopen(path, "rb");
     static unsigned char payload[65536];

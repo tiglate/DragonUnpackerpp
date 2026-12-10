@@ -157,6 +157,34 @@ TEST_CASE("Rig: the animation is sampled at its keys, constant tracks stay")
     CHECK(later[1].O[1] == doctest::Approx(1.0));
 }
 
+TEST_CASE("Rig: vertex frames interpolate and render without joints")
+{
+    RigScene scene;
+    scene.Positions = {-0.9f, -0.2f, 0, -0.4f, -0.2f, 0, -0.65f, 0.2f, 0};
+    scene.Uvs = {0, 0, 1, 0, 0, 1};
+    scene.Indices = {0, 1, 2};
+    const std::vector<float> later{0.4f, -0.2f, 0, 0.9f, -0.2f, 0, 0.65f, 0.2f, 0};
+    scene.VertexFrames = {{0, scene.Positions}, {0.5f, later}};
+    scene.VertexDuration = 1;
+
+    CHECK(EvaluateRigVertices(scene, -1) == scene.Positions);
+    CHECK(EvaluateRigVertices(scene, 1) == later);
+    const auto middle = EvaluateRigVertices(scene, 0.25);
+    REQUIRE(middle.size() == scene.Positions.size());
+    CHECK(middle[0] == doctest::Approx(-0.25));
+    CHECK(middle[1] == doctest::Approx(-0.2));
+    CHECK(middle[6] == doctest::Approx(0));
+
+    RigCamera camera;
+    camera.Pitch = 0;
+    const auto left = RenderRig(scene, {}, camera, 100, 100, {0, 0, 0}, nullptr, 0);
+    const auto right = RenderRig(scene, {}, camera, 100, 100, {0, 0, 0}, nullptr, 0.75);
+    CHECK(left.Rgba[(50 * 100 + 20) * 4] > 0);
+    CHECK(right.Rgba[(50 * 100 + 20) * 4] == 0);
+    CHECK(left.Rgba[(50 * 100 + 80) * 4] == 0);
+    CHECK(right.Rgba[(50 * 100 + 80) * 4] > 0);
+}
+
 TEST_CASE("Rig: a texture is drawn over the model, a missing one gives gray, a wireframe is lines")
 {
     const auto scene = ParseRigGltf(FixtureGltf());

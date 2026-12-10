@@ -182,6 +182,18 @@ class Serialized:
             if bs + do + sz > len(d):
                 raise ValueError("object outside")
             self.objs.append((pid, bs + do, sz, self.types[ti][0], ti))
+        self.externals = []
+        try:
+            p += 4 + struct.unpack_from("<I", d, p)[0] * 12
+            count, = struct.unpack_from("<I", d, p)
+            p += 4
+            for _ in range(count):
+                p = d.index(b"\0", p, do) + 21
+                end = d.index(b"\0", p, do)
+                self.externals.append(d[p:end].decode("latin-1"))
+                p = end + 1
+        except (ValueError, struct.error):
+            self.externals.clear()
 
     def read(self, o):
         """fields of an object: dict of name -> int | bytes | dict (arrays of structs are skipped)"""
@@ -593,7 +605,7 @@ def sanitize(b):
     return t or "unnamed"
 
 
-def objects_of(sf, n, stream, prefix):
+def objects_of(sf, n, stream, prefix, external_texture=None):
     """[(name, size, md5hex, data)] for the textures, sounds, texts and fonts of a Serialized `sf`;
     stream(path, offset, size) gives the bytes of a data stream (None when it is not there)"""
     out = []
@@ -664,10 +676,10 @@ def objects_of(sf, n, stream, prefix):
         used.add((folder + "/" + nm + ext).lower())
         out.append((prefix + folder + "/" + nm + ext, int(data) if isinstance(data, Opaque) else len(data), None if isinstance(data, Opaque) else hashlib.md5(data).hexdigest(), data))
 
-    def tex_bytes(t):
+    def tex_bytes(t, record=True):
         sd = t.get("m_StreamData") or {}
         if sd.get("size", 0) > 0:
-            d = stream(sd["path"].decode("latin-1"), sd.get("offset", 0), sd["size"])
+            d = stream(sd["path"].decode("latin-1"), sd.get("offset", 0), sd["size"], record)
             if d is not None: return d
         im = t.get("image data")
         return im if isinstance(im, bytes) and len(im) > 0 else None
@@ -697,16 +709,22 @@ def objects_of(sf, n, stream, prefix):
         else:
             rd = t.get("m_RD") or {}
             tp = rd.get("texture") or {}
-            if tp.get("m_FileID", 0) != 0 or tp.get("m_PathID", 0) == 0 or tp["m_PathID"] not in byid:
+            file_id, path_id = tp.get("m_FileID", 0), tp.get("m_PathID", 0)
+            if path_id == 0:
                 continue
-            to = byid[tp["m_PathID"]]
-            if to[3] != 28:
+            if file_id == 0:
+                texture_asset, to = sf, byid.get(path_id)
+            elif 0 < file_id <= len(sf.externals) and external_texture is not None:
+                texture_asset, to = external_texture(sf.externals[file_id - 1], path_id)
+            else:
+                continue
+            if to is None or to[3] != 28:
                 continue
             try:
-                tt = sf.read(to)
+                tt = texture_asset.read(to)
             except Exception:
                 continue
-            data = tex_bytes(tt)
+            data = tex_bytes(tt, file_id == 0)
             if data is None:
                 continue
             fmt, tw, th = tt.get("m_TextureFormat", 0), tt.get("m_Width", 0), tt.get("m_Height", 0)
@@ -738,7 +756,7 @@ def expected(path):
     out = [(n, len(d), hashlib.md5(d).hexdigest(), d) for n, fl, d in files]
     raw = []
 
-    def stream(p, off, size):
+    def stream(p, off, size, _record=True):
         base = p.split("/")[-1]
         for n, fl, d in files:
             if n == base and off + size <= len(d):
@@ -773,21 +791,38 @@ def expected_assets(path):
     source = os.path.basename(path)
     opened = {}
 
-    def stream(p, off, size):
-        base = p.split("/")[-1]
+    def stream(p, off, size, record=True):
+        base = p.replace("\\", "/").split("/")[-1]
         if base.lower() == source.lower():
             data = d
         elif base.lower() in names:
             with open(os.path.join(folder, names[base.lower()]), "rb") as f:
-                opened.setdefault(base.lower(), base)
                 f.seek(off)
                 got = f.read(size)
-            return got if len(got) == size else None
+            if len(got) == size:
+                if record:
+                    opened.setdefault(base.lower(), base)
+                return got
+            return None
         else:
             return None
         return data[off:off + size] if off + size <= len(data) else None
 
-    out = objects_of(sf, "", stream, "objects/") + list(raw_objects(sf, "objects/"))
+    dependencies = {}
+
+    def external_texture(path, path_id):
+        base = path.replace("\\", "/").split("/")[-1].lower()
+        if base not in dependencies:
+            try:
+                with open(os.path.join(folder, names[base]), "rb") as f:
+                    dep = Serialized(f.read())
+                dependencies[base] = dep, {o[0]: o for o in dep.objs}
+            except (KeyError, OSError, ValueError, struct.error):
+                dependencies[base] = None, {}
+        dep, objects = dependencies[base]
+        return dep, objects.get(path_id)
+
+    out = objects_of(sf, "", stream, "objects/", external_texture) + list(raw_objects(sf, "objects/"))
     out.append(("source/" + source, len(d), hashlib.md5(d).hexdigest(), d))
     for base in (source, os.path.splitext(source)[0]):
         for suffix in (".resS", ".resource"):

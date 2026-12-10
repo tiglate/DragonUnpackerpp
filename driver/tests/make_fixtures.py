@@ -18,6 +18,17 @@ def z(name, n):
     return name.encode().ljust(n, b"\0")
 
 
+def dm2_demo(sin):
+    protocol = 4 if sin else 34
+    server, config, frame, player = (13, 14, 21, 18) if sin else (12, 13, 20, 17)
+    startup = struct.pack("<BIIB", server, protocol, 0x10005, 1) + b"base\0\0\0Test Level\0"
+    startup += struct.pack("<BH", config, 33) + b"maps/test.bsp\0"
+    first = struct.pack("<BiiBBB", frame, 7, -1, 0, 0, player)
+    prefix = b"\x06lo demo\0" if sin else b"\x04demo layout\0"
+    second = prefix + struct.pack("<BiiBBBB", frame, 8, 7, 0, 1, 0xff, player)
+    return b"".join(struct.pack("<I", len(packet)) + packet for packet in (startup, first, second)) + b"\xff" * 4
+
+
 def pak():
     data, ents, off = b"", [], 12
     for n, p in zip(LONG, PAYLOADS):
@@ -26,6 +37,28 @@ def pak():
         off += len(p)
     d = b"".join(ents)
     return b"PACK" + struct.pack("<II", off, len(d)) + data + d
+
+
+def shovel_pak():
+    names = (b"HUD/Head.txt", b"Sprites/sub/Data.bin", b"empty.dat")
+    hashes = (0x69c980f2, 0x89a305f7, 0xc56af65e)
+    records, record_offsets, name_offsets, strings = bytearray(), [], [], bytearray()
+    record_table = 24
+    records_start = record_table + 8 * len(names)
+    for i, (payload, path_hash) in enumerate(zip(PAYLOADS, hashes)):
+        record_offsets.append(records_start + len(records))
+        records.extend(struct.pack("<QQIIiI", len(payload), 0, path_hash, int(i > 0), -2 + i, 0))
+        records.extend(payload)
+        records.extend(b"\0" * (-len(records) % 8))
+    name_table = records_start + len(records)
+    names_start = name_table + 8 * len(names)
+    for name in names:
+        name_offsets.append(names_start + len(strings))
+        strings.extend(name + b"\0")
+        strings.extend(b"\0" * (-len(strings) % 8))
+    return (struct.pack("<IIQQ", 0, len(names), record_table, name_table)
+            + struct.pack("<3Q", *record_offsets) + records
+            + struct.pack("<3Q", *name_offsets) + strings)
 
 
 def wad_dir(ident, entry):
@@ -1673,11 +1706,12 @@ def unity_animation_fixture():
     objects = [(-9007199254740993, 74, clip(b"Strike\nA", 1)), (2, 74, clip(b"Bad stream", 99))]
     fallback = _template_object(_real_tree(74), {"m_Name": b"Stripped clip", "m_SampleRate": 0x41800000})
     stripped = serialized_file(22, [(3, 74, fallback)], tree=False, engine=b"2021.3.45f2")
+    stripped2018 = serialized_file(17, [(5, 74, fallback)], tree=False, engine=b"2018.4.32f1")
     audio = usf_text(b"Sound archive", fmod_bank(fsb5(2, FSB_SAMPLES)))
     return unityfs(7, 2, 2, files=[("CAB-anim", 4, serialized_file(22, objects + [(4, 49, audio)])),
-                                  ("CAB-stripped", 4, stripped)])
+                                  ("CAB-stripped", 4, stripped), ("CAB-stripped-2018", 4, stripped2018)])
 
-def serialized_file(version, objs, tree=True, common=False, engine=None):
+def serialized_file(version, objs, tree=True, common=False, engine=None, externals=()):
     """objs: [(path_id, class_id, data)]"""
     cn = _unity_common_names() if common else {}
     classes = []
@@ -1712,6 +1746,10 @@ def serialized_file(version, objs, tree=True, common=False, engine=None):
     for pid, start, size, ti in entries:
         meta += bytes((-(len(meta) + (48 if version >= 22 else 20))) % 4)      # aligned in the file, the header is 20 or 48 bytes
         meta += struct.pack("<q", pid) + (struct.pack("<q", start) if version >= 22 else struct.pack("<I", start)) + struct.pack("<Ii", size, ti)
+    if externals:
+        meta += struct.pack("<i", 1) + struct.pack("<iq", 0, 5)  # one script reference
+        meta += struct.pack("<i", len(externals))
+        meta += b"".join(bytes(21) + path + b"\0" for path in externals)
     hlen = 48 if version >= 22 else 20
     doff = (hlen + len(meta) + 15) // 16 * 16
     total = doff + len(data)
@@ -1830,6 +1868,33 @@ def unity_assets_fixtures():
     ser, objs, ress, fsb = unity_notree_objects(1, b"test.assets")
     blob = serialized_file(ser, objs, False)
     return [("test.assets", blob), ("test.assets.resS", ress), ("test.assets.resource", fsb), ("level7", blob)]
+
+
+def unity_external_sprites_fixtures():
+    trees = _unity_trees()
+    sprite_tree = next(t["tree"] for t in trees if t["cls"] == 213 and 17 in t["serialized"])
+    texture_tree = next(t["tree"] for t in trees if t["cls"] == 28 and 17 in t["serialized"])
+
+    def sprite(name, file_id):
+        return _template_object(sprite_tree, {
+            "m_Name": name, "m_Rect.width": f32(1), "m_Rect.height": f32(2), "m_PixelsToUnits": f32(100),
+            "m_RD.texture.m_FileID": file_id, "m_RD.texture.m_PathID": 1,
+            "m_RD.textureRect.x": f32(1), "m_RD.textureRect.width": f32(1), "m_RD.textureRect.height": f32(2),
+        })
+
+    common = {"m_Name": b"atlas", "m_Width": 2, "m_Height": 2, "m_TextureFormat": 4, "m_CompleteImageSize": 16}
+    inline = _template_object(texture_tree, common | {"image data": bytes(range(16))})
+    streamed = _template_object(texture_tree, common | {
+        "m_StreamData.path": b"atlas_streamed.assets.resS", "m_StreamData.offset": 4, "m_StreamData.size": 16,
+    })
+    objects = [(1, 28, inline), (2, 213, sprite(b"local", 0)), (3, 213, sprite(b"streamed", 1)),
+               (4, 213, sprite(b"inline", 3)), (5, 213, sprite(b"missing", 2)), (6, 213, sprite(b"bad_id", 4))]
+    assets = serialized_file(17, objects, tree=False,
+                             externals=(b"ATLAS_STREAMED.assets", b"missing.assets", b"atlas_inline.assets"))
+    return [("external_sprites.assets", assets),
+            ("atlas_inline.assets", serialized_file(17, [(1, 28, inline)], tree=False)),
+            ("atlas_streamed.assets", serialized_file(17, [(1, 28, streamed)], tree=False)),
+            ("atlas_streamed.assets.resS", bytes(range(20, 40)))]
 
 def fsb5(mode, samples, names=True):
     """samples: [(name, data, freq_index, channels, real_freq or None[, number of samples[, vorbis setup crc]])]; the data
@@ -2617,6 +2682,19 @@ RNC_PAYLOAD += bytes(range(256)) * 20 + b"\0" * 500 + bytes((i * 7 + i // 3) & 2
 
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
+for name, demo in [("sin-demo.dm2", dm2_demo(True)), ("q2-demo.dm2", dm2_demo(False))]:
+    with open(os.path.join(out, name), "wb") as f:
+        f.write(demo)
+shovel_fixture = shovel_pak()
+shovel_bad_hash = bytearray(shovel_fixture)
+shovel_bad_hash[24 + 24 + 16] ^= 1
+shovel_bad_range = bytearray(shovel_fixture)
+struct.pack_into("<Q", shovel_bad_range, 24 + 24, len(shovel_fixture))
+for name, blob in [("shovel.pak", shovel_fixture),
+                   ("shovel_empty.pak", struct.pack("<IIQQ", 0, 0, 24, 24)),
+                   ("shovel_bad_hash.pak", shovel_bad_hash), ("shovel_bad_range.pak", shovel_bad_range)]:
+    with open(os.path.join(out, name), "wb") as f:
+        f.write(blob)
 for name, blob in [("test.pak", pak()), ("test.iwad", iwad()), ("test.pwad", iwad(b"PWAD")),
                    ("test.wad2", wad2()), ("test.gob", gob()), ("test.grp", grp()), ("test.spe", spe()), ("test.dpa", dpa()), ("test.rff", rff()), ("test.art", art()),
                    ("test.far", far()), ("test.vp", vp()), ("test.erf", erf()),
@@ -2630,7 +2708,7 @@ for name, blob in [("test.pak", pak()), ("test.iwad", iwad()), ("test.pwad", iwa
                    ("unity_anim.bundle", unity_animation_fixture()),
                    ("empty8.bundle", unityfs(8, 0, 0, files=[])), ("empty6.unity3d", unityfs(6, 1, 1, files=[])),
                    ("obj17.bundle", unityfs(7, 3, 3, files=unity_objects_fixture(17))), ("obj19.bundle", unityfs(7, 3, 3, files=unity_objects_fixture(19))), ("obj21.bundle", unityfs(7, 3, 3, files=unity_objects_fixture(21, True))), ("obj22.bundle", unityfs(7, 2, 2, files=unity_objects_fixture(22))), ("obj22c.bundle", unityfs(6, 1, 1, files=unity_objects_fixture(22, True)))] + [
-                   ("notree%d.bundle" % i, unityfs(7, 2, 2, files=unity_notree_fixture(i))) for i in range(4)] + [("texfmts.bundle", unityfs(7, 2, 2, files=unity_texfmts_fixture())), ("objs3.bundle", unityfs(7, 2, 2, files=unity_objs3_fixture(True))), ("objs3_notree.bundle", unityfs(7, 2, 2, files=unity_objs3_fixture(False)))] + unity_assets_fixtures() + xnb_fixtures() + __import__("rom_fixtures").all_fixtures() + [("test.lfd", lfd_fixture()), ("test.utx", ut_package_fixture()), ("flor.pak", florensia_fixture()), ("ac.forge", forge_fixture()), ("heath.nrm", nrm_fixture()), ("test.xwc", mos_xwc_fixture()), ("test.xtc", mos_xtc_fixture()), ("cnc.mix", cnc_mix_fixture()), ("ww.pak", wwpak_fixture()), ("test.asr", asura_fixtures()[0]), ("testz.asr", asura_fixtures()[1]), ("test.mrc", mrc_fixture()), ("test.lug", lionhead_fixture()), ("nox.bag", bagidx_fixtures()[0]), ("nox.idx", bagidx_fixtures()[1]), ("rom2.res", rom2res_fixture()), ("c3.pck", pck3_fixture()), ("test.h4r", h4r_fixture()), ("d3.hog", hog2_fixture()), ("mr2.bkf", bkf2_fixture()), ("test.jam", jam_fixture()), ("test.gjd", gjd7_fixtures()[0]), ("test.rl", gjd7_fixtures()[1]), ("test.dni", dni_fixture()), ("f22.dat", f22_fixture()), ("lego.dat", lego_fixture()), ("test.tex", gtex_fixture()), ("junk.zip", zip_fixture() + b"enuR" + bytes(18)), ("test.sdt", sdt_fixture()), ("test.gl", star_crusader_fixture()), ("sc.pak", star_crusader_fixture()), ("test.xcr", xcr_fixture()), ("test.cbf", cbf_fixture(False)), ("crypt.cbf", cbf_fixture(True)), ("test.wad", dawl_fixture()), ("test.dta", dta_cnt_fixtures()[0]), ("test.cnt", dta_cnt_fixtures()[1]), ("test.xwb", xwb_fixture()), ("test.win", gamemaker_fixture()), ("test.zip", zip_fixture()), ("sfx.zip", zip_fixture(b"MZ" + bytes(100))), ("test.fsb", fsb5(2, FSB_SAMPLES)), ("mpeg.fsb", fsb5(11, [(b"a", _mpeg_frames(3), 8, 2, None, 3 * 1152), (b"b", _mpeg_frames(2), 8, 2, None, 2 * 1152), (b"multi", _mpeg_frames(2, 16), 8, 6, None, 2304)], True)), ("vorbis.fsb", fsb5(15, VORBIS_SAMPLES)), ("vorbis.bank", fmod_bank(fsb5(15, VORBIS_SAMPLES))),
+                   ("notree%d.bundle" % i, unityfs(7, 2, 2, files=unity_notree_fixture(i))) for i in range(4)] + [("texfmts.bundle", unityfs(7, 2, 2, files=unity_texfmts_fixture())), ("objs3.bundle", unityfs(7, 2, 2, files=unity_objs3_fixture(True))), ("objs3_notree.bundle", unityfs(7, 2, 2, files=unity_objs3_fixture(False)))] + unity_assets_fixtures() + unity_external_sprites_fixtures() + xnb_fixtures() + __import__("rom_fixtures").all_fixtures() + [("test.lfd", lfd_fixture()), ("test.utx", ut_package_fixture()), ("flor.pak", florensia_fixture()), ("ac.forge", forge_fixture()), ("heath.nrm", nrm_fixture()), ("test.xwc", mos_xwc_fixture()), ("test.xtc", mos_xtc_fixture()), ("cnc.mix", cnc_mix_fixture()), ("ww.pak", wwpak_fixture()), ("test.asr", asura_fixtures()[0]), ("testz.asr", asura_fixtures()[1]), ("test.mrc", mrc_fixture()), ("test.lug", lionhead_fixture()), ("nox.bag", bagidx_fixtures()[0]), ("nox.idx", bagidx_fixtures()[1]), ("rom2.res", rom2res_fixture()), ("c3.pck", pck3_fixture()), ("test.h4r", h4r_fixture()), ("d3.hog", hog2_fixture()), ("mr2.bkf", bkf2_fixture()), ("test.jam", jam_fixture()), ("test.gjd", gjd7_fixtures()[0]), ("test.rl", gjd7_fixtures()[1]), ("test.dni", dni_fixture()), ("f22.dat", f22_fixture()), ("lego.dat", lego_fixture()), ("test.tex", gtex_fixture()), ("junk.zip", zip_fixture() + b"enuR" + bytes(18)), ("test.sdt", sdt_fixture()), ("test.gl", star_crusader_fixture()), ("sc.pak", star_crusader_fixture()), ("test.xcr", xcr_fixture()), ("test.cbf", cbf_fixture(False)), ("crypt.cbf", cbf_fixture(True)), ("test.wad", dawl_fixture()), ("test.dta", dta_cnt_fixtures()[0]), ("test.cnt", dta_cnt_fixtures()[1]), ("test.xwb", xwb_fixture()), ("test.win", gamemaker_fixture()), ("test.zip", zip_fixture()), ("sfx.zip", zip_fixture(b"MZ" + bytes(100))), ("test.fsb", fsb5(2, FSB_SAMPLES)), ("mpeg.fsb", fsb5(11, [(b"a", _mpeg_frames(3), 8, 2, None, 3 * 1152), (b"b", _mpeg_frames(2), 8, 2, None, 2 * 1152), (b"multi", _mpeg_frames(2, 16), 8, 6, None, 2304)], True)), ("vorbis.fsb", fsb5(15, VORBIS_SAMPLES)), ("vorbis.bank", fmod_bank(fsb5(15, VORBIS_SAMPLES))),
                    ("test.bank", fmod_bank(fsb5(15, FSB_SAMPLES))), ("empty.bank", b"RIFF" + struct.pack("<I", 12) + b"FEV " + b"FMT " + struct.pack("<II", 4, 0x40))]:
     with open(os.path.join(out, name), "wb") as f:
         f.write(blob)

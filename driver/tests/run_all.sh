@@ -30,12 +30,13 @@ python3 "$here/test_media.py" "$plugin" "$cli"
 python3 "$here/verify_lzo.py" "$plugin" "$cli" | tail -3
 python3 "$here/verify_lzma.py" "$plugin" "$cli" | tail -3
 # objects of the serialized files of the bundles: the listing and the MD5 of every entry vs unity_ref.py
-for f in obj17.bundle obj19.bundle obj21.bundle obj22.bundle obj22c.bundle ufs22.bundle notree0.bundle notree1.bundle notree2.bundle notree3.bundle texfmts.bundle objs3.bundle objs3_notree.bundle test.assets; do
+for f in obj17.bundle obj19.bundle obj21.bundle obj22.bundle obj22c.bundle ufs22.bundle notree0.bundle notree1.bundle notree2.bundle notree3.bundle texfmts.bundle objs3.bundle objs3_notree.bundle test.assets external_sprites.assets; do
   "$cli" "$plugin" "$out/fx/$f" >"$out/$f.lst"
   python3 "$here/verify_real.py" "$out/fx/$f" "$out/$f.lst" >"$out/$f.ver" || { cat "$out/$f.ver"; exit 1; }
   sed 's/^/unity objects: /' "$out/$f.ver"
 done
 python3 "$here/verify_unity_animation.py" "$plugin" "$cli" "$out/fx/unity_anim.bundle"
+python3 "$here/test_shovel_anb.py" "$plugin" "$cli"
 # FMOD banks: listing and MD5 of every entry vs the python reader of verify_real.py
 for f in test.fsb mpeg.fsb test.bank vorbis.fsb vorbis.bank empty.bank; do
   "$cli" "$plugin" "$out/fx/$f" >"$out/$f.lst"

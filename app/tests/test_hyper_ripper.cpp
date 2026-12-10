@@ -817,6 +817,46 @@ TEST_CASE("HyperRipper recovers assets from compressed archive entries and embed
     CHECK(archive->ExtractToMemory(native - report.Files.begin(), 1024).size() == payload.size());
 }
 
+TEST_CASE("HyperRipper opens any recognized input with signature scanning disabled")
+{
+    const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
+    HyperRipper::Options options;
+    options.ScanSignatures = false;
+    for (const auto *name : {"test.pak", "test.assets", "test.assets.resS", "test.assets.resource", "vorbis.bank"})
+    {
+        CAPTURE(name);
+        const auto path = Dup::Tests::Fixture(name);
+        const auto archive = driver->Open(path);
+        REQUIRE(archive->GetEntryCount() > 0);
+        const auto report = HyperRipper::Search(path, options, driver.get());
+        CHECK(report.Diagnostics.ArchiveFormat == archive->GetFormatId());
+        CHECK(report.Diagnostics.Candidates == 0);
+        REQUIRE(report.Files.size() == static_cast<std::size_t>(archive->GetEntryCount()));
+        const auto ripped = RippedArchiveSource(path, report.Files).Open();
+        for (std::int64_t i = 0; i < archive->GetEntryCount(); ++i)
+        {
+            CHECK(ripped->GetEntry(i).Size == archive->GetEntry(i).Size);
+            CHECK(ripped->ExtractToMemory(i, 1024 * 1024) == archive->ExtractToMemory(i, 1024 * 1024));
+        }
+    }
+}
+
+TEST_CASE("HyperRipper uses the Unity owner to expose textures in a selected sidecar")
+{
+    const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
+    const auto sidecar = Dup::Tests::Fixture("test.assets.resS");
+    HyperRipper::Options options;
+    options.Types = {"PNG"}; // The archive driver still supplies the DDS entry.
+    const auto report = HyperRipper::Search(sidecar, options, driver.get());
+    CHECK(report.Diagnostics.ArchiveFormat == "UnityAssetsStream");
+    REQUIRE(report.Files.size() == 2);
+    CHECK(report.Files[0].SourcePath == "objects\\Texture2D\\dxt5.dds");
+    const auto ripped = RippedArchiveSource(sidecar, report.Files).Open();
+    const auto owner = driver->Open(Dup::Tests::Fixture("test.assets"));
+    CHECK(ripped->ExtractToMemory(0, 1024) == owner->ExtractToMemory(1, 1024));
+    CHECK(ripped->ExtractToMemory(1, 1024) == owner->ExtractToMemory(14, 1024));
+}
+
 TEST_CASE("HyperRipper validates ZIP ownership and can scan inside a confirmed ZIP")
 {
     Dup::Tests::TempDirectory directory;
@@ -840,6 +880,44 @@ TEST_CASE("HyperRipper validates ZIP ownership and can scan inside a confirmed Z
     files = HyperRipper::Scan(path, options);
     REQUIRE(files.size() == 3);
     CHECK(files[2].Type == "GIF");
+}
+
+TEST_CASE("HyperRipper opens a framed wfLZ stream inside an unknown file")
+{
+    Dup::Tests::TempDirectory directory;
+    const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
+    const auto path = directory.GetPath() / "wrapped.dat";
+    const auto image = Gif();
+    Blob input(37, 0xa0);
+    Text(input, "WFLZ");
+    Le32(input, static_cast<std::uint32_t>(image.size() + 8));
+    Le32(input, static_cast<std::uint32_t>(image.size()));
+    input.insert(input.end(), {0, 0, 0, 3});
+    input.insert(input.end(), image.begin(), image.begin() + 3);
+    input.insert(input.end(), {0, 0, 0, static_cast<std::uint8_t>(image.size() - 3)});
+    input.insert(input.end(), image.begin() + 3, image.end());
+    Le32(input, 0);
+    Write(path, input);
+
+    HyperRipper::Options options;
+    options.Types = {"GIF"};
+    CHECK(HyperRipper::Search(path, options, nullptr).Files.empty());
+    const auto report = HyperRipper::Search(path, options, driver.get());
+    CHECK(report.Diagnostics.ArchiveUnrecognized);
+    CHECK(report.Diagnostics.DecodedStreams == 1);
+    const auto gif = std::ranges::find_if(report.Files, [](const auto &file) { return file.Type == "GIF"; });
+    REQUIRE(gif != report.Files.end());
+    CHECK(gif->SourcePath == "WFLZ@37\\container.bin\\GIF@0.gif");
+    const auto bytes = RippedArchiveSource(path, report.Files).Open()->ExtractToMemory(gif - report.Files.begin(), 1024);
+    CHECK(Blob(reinterpret_cast<const std::uint8_t *>(bytes.data()), reinterpret_cast<const std::uint8_t *>(bytes.data()) + bytes.size()) == image);
+
+    // The frame has a plausible header and terminator but its literal run is invalid.
+    input[37 + 16 + 3 + 3] = 255;
+    Write(path, input);
+    const auto corrupt = HyperRipper::Search(path, options, driver.get());
+    CHECK(corrupt.Diagnostics.DecodedStreams == 0);
+    CHECK(corrupt.Diagnostics.DecodeFailures == 1);
+    CHECK(std::ranges::none_of(corrupt.Files, [](const auto &file) { return file.Type == "GIF"; }));
 }
 
 TEST_CASE("HyperRipper deep scan verifies and recovers nested gzip and zlib streams")

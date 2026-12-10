@@ -3,6 +3,11 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "Core/PreviewWorker.h"
+#include "Core/SinArchiveModels.h"
+#include "Core/SinBsp.h"
+#include "Core/SinMapPalette.h"
+#include "Core/SinPath.h"
+#include "codecs/Dm2Demo.h"
 
 #include "Core/DdsDecoder.h"
 #include "Core/OutrageGraphics.h"
@@ -308,9 +313,39 @@ auto IsOutrageExtension(const std::string &extension) -> bool
 }
 
 const std::set<std::string> IMAGE_FILE_EXTENSIONS{"png", "jpg", "jpeg", "bmp", "gif", "ppm", "webp"};
+const std::set<std::string> FONT_EXTENSIONS{"ttf", "otf", "ttc", "otc"};
 const std::set<std::string> AUDIO_EXTENSIONS{"wav", "mp3", "ogg", "flac", "oga", "opus"};
 const std::set<std::string> TEXT_EXTENSIONS{"txt", "json", "xml", "ini", "cfg", "conf", "lua", "c", "h", "cpp", "hpp", "cs", "csv", "md", "yml", "yaml",
                                             "html", "htm", "css", "js", "py", "shader", "fnt", "obj", "mtl", "log", "bat", "sh", "toml", "def", "lst"};
+
+auto IsStructuredExtension(std::string_view extension) -> bool
+{
+    return extension == "json" || extension == "xml" || extension == "yaml" || extension == "yml";
+}
+
+auto HasStructuredPrefix(std::span<const std::byte> bytes) -> bool
+{
+    if (bytes.empty())
+        return false;
+    std::string_view prefix(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+    if (prefix.starts_with("\xEF\xBB\xBF"))
+        prefix.remove_prefix(3);
+    const auto start = prefix.find_first_not_of(" \t\r\n");
+    if (start == std::string_view::npos)
+        return false;
+    prefix.remove_prefix(start);
+    return prefix.front() == '{' || prefix.front() == '[' || prefix.front() == '<' ||
+           prefix.starts_with("%YAML") || prefix.starts_with("---");
+}
+
+auto HasUtf16Bom(std::span<const std::byte> bytes) -> bool
+{
+    if (bytes.size() < 2)
+        return false;
+    const auto first = static_cast<unsigned char>(bytes[0]);
+    const auto second = static_cast<unsigned char>(bytes[1]);
+    return (first == 0xff && second == 0xfe) || (first == 0xfe && second == 0xff);
+}
 } // namespace
 
 auto PreviewWorker::Prepare(const std::string &fileName, const std::string &formatId, std::span<const std::byte> bytes, std::int64_t entrySize,
@@ -321,6 +356,59 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
     result.Extension = ExtensionOf(fileName);
     const std::string &extension = result.Extension;
     const bool truncated = static_cast<std::int64_t>(bytes.size()) < entrySize;
+
+    const auto setReport = [&](std::string report) {
+        result.ResourceName = fileName.substr(0, fileName.find_last_of('.'));
+        result.ResourceReport = std::move(report);
+    };
+    if (extension == "bsp" && IsSinBsp(bytes))
+    {
+        if (!truncated)
+        {
+            if (auto bsp = DecodeSinBsp(bytes))
+            {
+                result.Kind = PreviewKind::MESH;
+                result.Geometry = std::make_shared<const Mesh>(std::move(bsp->Geometry));
+                result.MapEntities = std::move(bsp->Entities);
+                setReport(std::move(bsp->Report));
+                return result;
+            }
+        }
+        result.Message = truncated ? "the map exceeds the preview size limit" : "invalid SiN map data";
+    }
+    else if (extension == "pal" && IsSinMapPalette(bytes, entrySize))
+    {
+        if (auto palette = DecodeSinMapPalette(bytes))
+        {
+            result.Kind = PreviewKind::IMAGE;
+            result.Image = std::move(palette->Swatches);
+            setReport(std::move(palette->Report));
+            return result;
+        }
+    }
+    else if (extension == "pth" && entrySize >= 0 && IsSinPath(bytes, static_cast<std::uint64_t>(entrySize)))
+    {
+        if (!truncated)
+        {
+            if (auto path = DecodeSinPath(bytes))
+            {
+                setReport(std::move(path->Report));
+                if (path->Image.Width != 0)
+                {
+                    result.Kind = PreviewKind::IMAGE;
+                    result.Image = std::move(path->Image);
+                }
+                else
+                {
+                    result.Kind = PreviewKind::TEXT;
+                    result.Text = result.ResourceReport;
+                    result.Extension = "json";
+                }
+                return result;
+            }
+        }
+        result.Message = truncated ? "the path file exceeds the preview size limit" : "invalid SiN path data";
+    }
 
     const TextureEntry texture{formatId, fileName, context.DataX, context.DataY};
     if (IsTextureEntry(texture))
@@ -505,16 +593,40 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
         result.Bytes.assign(bytes.begin(), bytes.end());
         return result;
     }
+    else if (FONT_EXTENSIONS.contains(extension) && !bytes.empty())
+    {
+        if (!truncated && bytes.size() <= MAX_FONT_BYTES)
+        {
+            result.Kind = PreviewKind::FONT;
+            result.Bytes.assign(bytes.begin(), bytes.end());
+            return result;
+        }
+        result.Message = "the font is too large to preview";
+    }
     else if ((AUDIO_EXTENSIONS.contains(extension) || extension == "ogv") && !truncated)
     {
         result.Kind = extension == "ogv" ? PreviewKind::VIDEO : PreviewKind::AUDIO;
         result.Bytes.assign(bytes.begin(), bytes.end());
         return result;
     }
-    else if (!bytes.empty() && (TEXT_EXTENSIONS.contains(extension) || LooksLikeText(bytes)) && LooksLikeText(bytes))
+    else if (extension == "dm2" && entrySize >= 0)
+    {
+        if (auto report = Dud::DescribeDm2(bytes, static_cast<std::uint64_t>(entrySize)))
+        {
+            result.Kind = PreviewKind::TEXT;
+            result.Text = std::move(*report);
+            result.Extension = "json";
+            result.DemoName = fileName.substr(0, fileName.size() - 4);
+            if (truncated)
+                result.Message = "the report covers the part of the recording loaded for preview";
+            return result;
+        }
+    }
+    else if (LooksLikeText(bytes) || (IsStructuredExtension(extension) && HasUtf16Bom(bytes)))
     {
         result.Kind = PreviewKind::TEXT;
         result.Text.assign(reinterpret_cast<const char *>(bytes.data()), bytes.size()); // already limited by the reader
+        result.TextTruncated = truncated;
         if (truncated)
         {
             result.Message = "only the beginning is shown";
@@ -578,6 +690,7 @@ void PreviewWorker::Run(const std::stop_token &stop)
     PaletteLookup palettes;
     ArchiveNames names;
     RigTextureCache rigTextures;
+    std::unique_ptr<SinArchiveModels> sinModels;
     while (true)
     {
         PreviewRequest request;
@@ -596,6 +709,7 @@ void PreviewWorker::Run(const std::stop_token &stop)
         {
             if (archive == nullptr || archiveSource != request.Source.get())
             {
+                sinModels.reset();
                 archive.reset();
                 archive = request.Source->Open();
                 archiveSource = request.Source.get();
@@ -616,11 +730,12 @@ void PreviewWorker::Run(const std::stop_token &stop)
             const auto previewInfo = decoded ? archive->GetEntry(previewIndex) : info;
             const auto &previewName = decoded ? previewInfo.Name : request.FileName;
             const std::string extension = ExtensionOf(previewName);
+            const bool sinModel = IsSinModelEntry(previewName);
             const auto mediaPath = request.FormatId == "OGGMEDIA" && request.Entry == 0 && info.DataX != 0
                                        ? request.Source->GetPath() : std::filesystem::path();
             const bool text = TEXT_EXTENSIONS.contains(extension) || request.FormatId == "PLAINTEXT";
             std::size_t limit = text ? _textLimit.load() : HEX_BYTES;
-            if (extension == "tga" || extension == "dds" || extension == "obj" || extension == "gltf" || IsOutrageExtension(extension) || IMAGE_FILE_EXTENSIONS.contains(extension) || HasTextureExtension(request.FileName))
+            if (extension == "tga" || extension == "dds" || extension == "obj" || extension == "gltf" || sinModel || IsOutrageExtension(extension) || IMAGE_FILE_EXTENSIONS.contains(extension) || HasTextureExtension(request.FileName))
             {
                 limit = _imageLimit.load();
             }
@@ -628,13 +743,37 @@ void PreviewWorker::Run(const std::stop_token &stop)
             {
                 limit = MAX_AUDIO_BYTES;
             }
+            else if (extension == "dm2")
+            {
+                limit = Dud::Dm2ReportBytes;
+            }
+            else if (extension == "bsp" || extension == "pth")
+            {
+                limit = _imageLimit.load();
+            }
+            else if (extension == "pal" && previewInfo.Size == static_cast<std::int64_t>(SinMapPaletteSize))
+            {
+                limit = SinMapPaletteSize;
+            }
+            else if (FONT_EXTENSIONS.contains(extension))
+            {
+                limit = previewInfo.Size > static_cast<std::int64_t>(MAX_FONT_BYTES) ? HEX_BYTES : MAX_FONT_BYTES;
+            }
             if (!mediaPath.empty())
                 limit = FILE_TYPE_HEAD_BYTES;
             // read at most `limit` bytes: a sink that says no ends the extraction early
             std::vector<std::byte> bytes;
             archive->Extract(previewIndex, [&](std::span<const std::byte> piece) {
                 const std::size_t room = limit > bytes.size() ? limit - bytes.size() : 0;
-                bytes.insert(bytes.end(), piece.begin(), piece.begin() + static_cast<std::ptrdiff_t>(std::min(room, piece.size())));
+                const auto count = std::min(room, piece.size());
+                bytes.insert(bytes.end(), piece.begin(), piece.begin() + static_cast<std::ptrdiff_t>(count));
+                if (!text && limit == HEX_BYTES && HasStructuredPrefix(bytes) && LooksLikeText(bytes))
+                {
+                    limit = std::max(limit, _textLimit.load());
+                    const auto rest = std::min(limit - bytes.size(), piece.size() - count);
+                    const auto next = piece.begin() + static_cast<std::ptrdiff_t>(count);
+                    bytes.insert(bytes.end(), next, next + static_cast<std::ptrdiff_t>(rest));
+                }
                 return bytes.size() < limit;
             });
             EntryContext context{info.DataX, info.DataY, nullptr};
@@ -686,6 +825,23 @@ void PreviewWorker::Run(const std::stop_token &stop)
             }
             else
                 result = Prepare(previewName, request.FormatId, bytes, previewInfo.Size, context);
+            if (sinModel && bytes.size() >= 4 &&
+                std::memcmp(bytes.data(), extension == "sam" ? "SAM " : "SBM ", 4) == 0)
+            {
+                if (!sinModels)
+                    sinModels = std::make_unique<SinArchiveModels>(*archive);
+                if (auto scene = sinModels->Load(previewIndex, _imageLimit.load()))
+                {
+                    result.Kind = PreviewKind::RIG;
+                    result.ModelName = previewName.substr(0, previewName.size() - 4);
+                    result.RigTextures.push_back(scene->Parts.front().Texture);
+                    result.Rig = std::make_shared<RigScene>(std::move(*scene));
+                    result.Text.clear();
+                    result.Message.clear();
+                }
+                else
+                    result.Message = "A compatible SiN model and animation are needed for the preview.";
+            }
             if (decoded)
             {
                 result.EntrySize = info.Size;
@@ -701,6 +857,7 @@ void PreviewWorker::Run(const std::stop_token &stop)
         {
             result.Kind = PreviewKind::ERROR_MESSAGE;
             result.Message = error.what();
+            sinModels.reset();
             archive.reset();
         }
         result.Generation = request.Generation;

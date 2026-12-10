@@ -31,6 +31,12 @@ struct RigAnimation
     std::vector<RigTrack> Rotation;
 };
 
+struct RigVertexFrame
+{
+    float Time{0}; // elapsed seconds, increasing between frames
+    std::vector<float> Positions; // x, y, z per vertex in scene space
+};
+
 /// The triangles of one material (one glTF primitive) and its picture.
 struct RigPart
 {
@@ -63,6 +69,9 @@ struct RigScene
     std::array<double, 3> Center{0, 0, 0}; // of the rest pose
     double Radius{1};
     bool Static{false};
+    std::vector<RigVertexFrame> VertexFrames;
+    double VertexDuration{0};
+    std::string VertexAnimationName;
 };
 
 /// The joint transform of a pose: p_world = R p + O (R row major).
@@ -78,4 +87,7 @@ struct RigJointPose
 /// The pose of every joint: animation -1 is the rest pose of the nodes, otherwise that animation at the time (seconds, clamped
 /// to its keys). Translations are interpolated linearly, rotations by spherical interpolation.
 [[nodiscard]] auto EvaluateRig(const RigScene &scene, int animation, double seconds) -> std::vector<RigJointPose>;
+
+/// Interpolated vertex positions, clamped to the first and last keys of a vertex animation.
+[[nodiscard]] auto EvaluateRigVertices(const RigScene &scene, double seconds) -> std::vector<float>;
 } // namespace Dup::Core

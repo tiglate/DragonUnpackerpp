@@ -36,6 +36,7 @@ class RigViewer : public QWidget
     /// textures: the picture of each part of the scene (nullptr: none)
     void SetScene(std::shared_ptr<const Core::RigScene> scene, std::vector<std::shared_ptr<const Core::DecodedImage>> textures);
     [[nodiscard]] auto GetDescription() const -> QString;
+    [[nodiscard]] auto GetPlaybackSeconds() const -> double;
     /// Test hooks.
     void SelectAnimation(int index);
     void SetPosition(double u);
@@ -49,7 +50,7 @@ class RigViewer : public QWidget
     void UpdateControls();
     void OnTick();
     void StopPlaying();
-    [[nodiscard]] auto Seconds() const -> double;
+    [[nodiscard]] auto Duration() const -> double;
     /// F: the first view again (the switches and the brightness stay)
     void FrameAgain();
     /// [ and ]: the lightmaps darker or brighter

@@ -873,4 +873,27 @@ auto EvaluateRig(const RigScene &scene, int animation, double seconds) -> std::v
     }
     return pose;
 }
+
+auto EvaluateRigVertices(const RigScene &scene, double seconds) -> std::vector<float>
+{
+    const auto &frames = scene.VertexFrames;
+    if (frames.empty())
+        return scene.Positions;
+    if (std::isnan(seconds) || seconds <= frames.front().Time)
+        return frames.front().Positions;
+    if (seconds >= frames.back().Time)
+        return frames.back().Positions;
+
+    const auto next = std::upper_bound(frames.begin(), frames.end(), seconds,
+                                       [](double time, const RigVertexFrame &frame) { return time < frame.Time; });
+    const auto &before = *(next - 1);
+    const double fraction = (seconds - before.Time) / (next->Time - before.Time);
+    if (before.Positions.size() != scene.Positions.size() || next->Positions.size() != scene.Positions.size())
+        return scene.Positions;
+    std::vector<float> positions(scene.Positions.size());
+    for (std::size_t i = 0; i < positions.size(); ++i)
+        positions[i] = static_cast<float>(std::lerp(static_cast<double>(before.Positions[i]),
+                                                     static_cast<double>(next->Positions[i]), fraction));
+    return positions;
+}
 } // namespace Dup::Core

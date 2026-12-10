@@ -11,7 +11,6 @@
 #include <iterator>
 #include <map>
 #include <set>
-#include <unordered_map>
 
 #include "PathUtil.h"
 #include "codecs/Crunch.h"
@@ -115,6 +114,11 @@ auto UnityObjectArchive::PackedBlock(int64_t, int64_t &unpackBytes) -> int64_t
     return -1;
 }
 
+auto UnityObjectArchive::ResolveSerializedFile(const std::string &, int64_t &, int64_t &) -> bool
+{
+    return false;
+}
+
 void UnityObjectArchive::AddVirt(const UfsVirt &v)
 {
     _virt.push_back(v);
@@ -126,26 +130,25 @@ void UnityObjectArchive::AddRawObjects()
     _rawObjects.clear();
 }
 
-void UnityObjectArchive::AddObjects(int64_t base, int64_t size, const std::string &prefix)
+void UnityObjectArchive::AddObjects(int64_t base, int64_t size, const std::string &prefix, bool includeRaw)
 {
     static const char *const folders[4] = {"Texture2D", "TextAsset", "AudioClip", "Font"};
     static const char *const faceNames[6] = {"px", "nx", "py", "ny", "pz", "nz"};
-    UnitySerialized s([this](int64_t pos, int64_t len, void *dst) { return ReadAt(pos, len, dst); }, base, size);
+    const auto read = [this](int64_t pos, int64_t len, void *dst) { return ReadAt(pos, len, dst); };
+    UnitySerialized s(read, base, size);
     std::set<std::string> used; // (case insensitive: the names are in lower case)
-    std::unordered_map<std::string, int> texCache; // path id of a texture -> index in texInfos (-1: unusable)
-    std::vector<TexInfo> texInfos;
-    std::unordered_map<int64_t, int> idTab;
-    bool idTabBuilt = false;
+    std::map<std::pair<int64_t, int64_t>, TexInfo> texCache;
+    std::map<int64_t, std::unique_ptr<UnitySerialized>> externalFiles;
     std::vector<Pending> pend;
     {
         const char *templates = std::getenv("DUDI7_UNITY_TEMPLATES");
         s.ForceTemplates = templates != nullptr && std::string(templates) == "1"; // test hook
     }
 
-    const auto textureData = [&](const UsFields &fl, int64_t &p, int64_t &l) -> bool {
+    const auto textureData = [&](const UnitySerialized &file, const UsFields &fl, int64_t &p, int64_t &l) -> bool {
         if (s.IntOf(fl, "m_StreamData.size") > 0 &&
             ResolveStream(s.StrOf(fl, "m_StreamData.path"), s.IntOf(fl, "m_StreamData.offset"),
-                          s.IntOf(fl, "m_StreamData.size"), p))
+                          s.IntOf(fl, "m_StreamData.size"), p, &file == &s))
         {
             l = s.IntOf(fl, "m_StreamData.size");
             return true;
@@ -153,23 +156,31 @@ void UnityObjectArchive::AddObjects(int64_t base, int64_t size, const std::strin
         const int fd = s.Find(fl, "image data");
         if (fd >= 0 && fl[static_cast<size_t>(fd)].Blob && fl[static_cast<size_t>(fd)].Len > 0)
         {
-            p = s.AbsPos(fl[static_cast<size_t>(fd)]);
+            p = file.AbsPos(fl[static_cast<size_t>(fd)]);
             l = fl[static_cast<size_t>(fd)].Len;
             return true;
         }
         return false;
     };
 
-    // index of the object with this path id (-1: not in this file)
-    const auto findObject = [&](int64_t pathId) -> int {
-        if (!idTabBuilt)
+    const auto textureFile = [&](int64_t fileId) -> UnitySerialized * {
+        if (fileId == 0)
+            return &s;
+        if (fileId < 0 || static_cast<uint64_t>(fileId) > s.Externals.size())
+            return nullptr;
+        auto [entry, inserted] = externalFiles.try_emplace(fileId);
+        if (inserted)
         {
-            idTabBuilt = true;
-            for (size_t k = 0; k < s.Objects.size(); ++k)
-                idTab.try_emplace(s.Objects[k].PathID, static_cast<int>(k));
+            int64_t externalBase, externalSize;
+            if (ResolveSerializedFile(s.Externals[static_cast<size_t>(fileId) - 1], externalBase, externalSize))
+            {
+                auto external = std::make_unique<UnitySerialized>(read, externalBase, externalSize);
+                external->ForceTemplates = s.ForceTemplates;
+                if (external->Load())
+                    entry->second = std::move(external);
+            }
         }
-        const auto it = idTab.find(pathId);
-        return it == idTab.end() ? -1 : it->second;
+        return entry->second.get();
     };
 
     // can the pixels of this texture format be read for a sprite?
@@ -314,9 +325,12 @@ void UnityObjectArchive::AddObjects(int64_t base, int64_t size, const std::strin
         if (!s.Load())
             return;
         // Raw ranges need only the object table, including classes without a type tree or converter.
-        for (const UsObject &object : s.Objects)
-            _rawObjects.push_back({prefix + "Raw/" + std::to_string(object.ClassID) + "/" + std::to_string(object.PathID) + ".bin",
-                                   base + object.Start, object.Size});
+        if (includeRaw)
+        {
+            for (const UsObject &object : s.Objects)
+                _rawObjects.push_back({prefix + "Raw/" + std::to_string(object.ClassID) + "/" + std::to_string(object.PathID) + ".bin",
+                                       base + object.Start, object.Size});
+        }
         if (s.UnityMajor() == 0 && !_engineVersion.empty())
             s.UnityVersion = _engineVersion;
         UsFields f;
@@ -367,24 +381,7 @@ void UnityObjectArchive::AddObjects(int64_t base, int64_t size, const std::strin
             switch (obj.ClassID)
             {
             case 28: {
-                if (s.IntOf(f, "m_StreamData.size") > 0 &&
-                    ResolveStream(s.StrOf(f, "m_StreamData.path"), s.IntOf(f, "m_StreamData.offset"),
-                                  s.IntOf(f, "m_StreamData.size"), dataPos))
-                {
-                    dataLen = s.IntOf(f, "m_StreamData.size");
-                    haveData = true;
-                }
-                else
-                {
-                    const int fld = s.Find(f, "image data");
-                    if (fld >= 0 && f[static_cast<size_t>(fld)].Blob && f[static_cast<size_t>(fld)].Len > 0)
-                    {
-                        dataPos = s.AbsPos(f[static_cast<size_t>(fld)]);
-                        dataLen = f[static_cast<size_t>(fld)].Len;
-                        haveData = true;
-                    }
-                }
-                if (!haveData)
+                if (!textureData(s, f, dataPos, dataLen))
                     continue;
                 const int tf = static_cast<int>(s.IntOf(f, "m_TextureFormat"));
                 const int tw = static_cast<int>(s.IntOf(f, "m_Width"));
@@ -512,7 +509,7 @@ void UnityObjectArchive::AddObjects(int64_t base, int64_t size, const std::strin
             if (obj.ClassID == 89)
             {
                 // data of the faces: +X -X +Y -Y +Z -Z, each with all its mip levels (m_CompleteImageSize bytes)
-                if (!textureData(f, dataPos, dataLen))
+                if (!textureData(s, f, dataPos, dataLen))
                     continue;
                 const int fmt = static_cast<int>(s.IntOf(f, "m_TextureFormat"));
                 const int64_t cis = s.IntOf(f, "m_CompleteImageSize");
@@ -549,42 +546,30 @@ void UnityObjectArchive::AddObjects(int64_t base, int64_t size, const std::strin
             }
             else
             {
-                // the sprite: m_RD.textureRect of the texture m_RD.texture (of this file)
-                if (s.IntOf(f, "m_RD.texture.m_FileID") != 0 || s.IntOf(f, "m_RD.texture.m_PathID") == 0)
+                const int64_t fileId = s.IntOf(f, "m_RD.texture.m_FileID");
+                const int64_t pathId = s.IntOf(f, "m_RD.texture.m_PathID");
+                if (pathId == 0)
                     continue;
-                // the texture is looked up once: a file has a few atlases and thousands of sprites, and reading a far
-                // object of a compressed bundle again and again unpacks the same blocks over and over
-                const std::string cKey = std::to_string(s.IntOf(f, "m_RD.texture.m_PathID"));
-                int ci;
-                const auto cached = texCache.find(cKey);
-                if (cached != texCache.end())
-                    ci = cached->second;
-                else
+                // Thousands of sprites can share an atlas. Look up each referenced texture once per serialized file.
+                auto [texture, inserted] = texCache.try_emplace({fileId, pathId});
+                TexInfo &ti = texture->second;
+                if (inserted)
                 {
-                    ci = -1;
-                    const int t = findObject(s.IntOf(f, "m_RD.texture.m_PathID"));
+                    UnitySerialized *file = textureFile(fileId);
+                    const UsObject *object = file == nullptr ? nullptr : file->FindObject(pathId);
                     UsFields tf;
-                    if (t >= 0 && s.Objects[static_cast<size_t>(t)].ClassID == 28 &&
-                        s.ReadObject(s.Objects[static_cast<size_t>(t)], tf) && textureData(tf, dataPos, dataLen))
+                    if (object != nullptr && object->ClassID == 28 && file->ReadObject(*object, tf) &&
+                        textureData(*file, tf, ti.Pos, ti.Len))
                     {
-                        TexInfo info;
-                        info.Fmt = static_cast<int>(s.IntOf(tf, "m_TextureFormat"));
-                        info.W = static_cast<int>(s.IntOf(tf, "m_Width"));
-                        info.H = static_cast<int>(s.IntOf(tf, "m_Height"));
-                        info.Pos = dataPos;
-                        info.Len = dataLen;
-                        info.Ok = info.W <= 16384 && info.H <= 16384 &&
-                                  spriteFormatOk(info.Fmt, info.W, info.H, dataLen, dataPos);
-                        texInfos.push_back(info);
-                        ci = static_cast<int>(texInfos.size()) - 1;
+                        ti.Fmt = static_cast<int>(s.IntOf(tf, "m_TextureFormat"));
+                        ti.W = static_cast<int>(s.IntOf(tf, "m_Width"));
+                        ti.H = static_cast<int>(s.IntOf(tf, "m_Height"));
+                        ti.Ok = ti.W > 0 && ti.W <= 16384 && ti.H > 0 && ti.H <= 16384 &&
+                                spriteFormatOk(ti.Fmt, ti.W, ti.H, ti.Len, ti.Pos);
                     }
-                    texCache[cKey] = ci;
                 }
-                if (ci < 0 || !texInfos[static_cast<size_t>(ci)].Ok)
+                if (!ti.Ok)
                     continue;
-                const TexInfo &ti = texInfos[static_cast<size_t>(ci)];
-                dataPos = ti.Pos;
-                dataLen = ti.Len;
                 const int rw = Round(s.FloatOf(f, "m_RD.textureRect.width"));
                 const int rh = Round(s.FloatOf(f, "m_RD.textureRect.height"));
                 const int rx = Round(s.FloatOf(f, "m_RD.textureRect.x"));
@@ -604,8 +589,8 @@ void UnityObjectArchive::AddObjects(int64_t base, int64_t size, const std::strin
                 v.TH = ti.H;
                 v.RX = rx;
                 v.RY = ry;
-                v.Pos = dataPos;
-                v.SrcLen = dataLen;
+                v.Pos = ti.Pos;
+                v.SrcLen = ti.Len;
                 queue("Sprite", Sanitize(s.StrOf(f, "m_Name")), v, obj.PathID, static_cast<int>(o));
             }
         }

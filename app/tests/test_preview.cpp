@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "Core/DdsDecoder.h"
+#include "Core/Json.h"
 #include "Core/PngDecoder.h"
 #include "Core/PreviewWorker.h"
 #include "TestSupport.h"
@@ -187,13 +188,28 @@ TEST_CASE("Prepare chooses what to show")
     result = PreviewWorker::Prepare("pic.png", "PACK", binary, 8);
     CHECK(result.Kind == PreviewKind::IMAGE_FILE);
 
+    result = PreviewWorker::Prepare("Sample.OTF", "PACK", binary, 8);
+    CHECK(result.Kind == PreviewKind::FONT);
+    CHECK(result.Bytes == binary);
+    result = PreviewWorker::Prepare("Sample.OTF", "PACK", binary, 100);
+    CHECK(result.Kind == PreviewKind::HEX);
+    CHECK(result.Bytes.empty());
+    CHECK(result.Message.find("too large") != std::string::npos);
+
     result = PreviewWorker::Prepare("empty.dat", "PACK", {}, 0);
     CHECK(result.Kind == PreviewKind::NONE);
 
     // only the beginning of a big text was read
     result = PreviewWorker::Prepare("big.txt", "PACK", text, 100);
     CHECK(result.Kind == PreviewKind::TEXT);
+    CHECK(result.TextTruncated);
     CHECK_FALSE(result.Message.empty());
+
+    const auto utf16Xml = Bytes({0xff, 0xfe, '<', 0, 'r', 0, '/', 0, '>', 0});
+    result = PreviewWorker::Prepare("doc.XML", "PACK", utf16Xml, static_cast<std::int64_t>(utf16Xml.size()));
+    CHECK(result.Kind == PreviewKind::TEXT);
+    CHECK_FALSE(result.TextTruncated);
+    CHECK(result.Text.size() == utf16Xml.size());
 }
 
 TEST_CASE("Prepare flips the DDS of Unity textures only")
@@ -208,6 +224,43 @@ TEST_CASE("Prepare flips the DDS of Unity textures only")
     auto flipped = plain.Image;
     FlipRows(flipped);
     CHECK(flipped.Rgba == unity.Image.Rgba);
+}
+
+TEST_CASE("SiN and Quake II demos have the same reports within or outside an archive")
+{
+    const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
+    for (const auto *name : {"sin-demo.dm2", "q2-demo.dm2"})
+    {
+        const auto path = Dup::Tests::Fixture(name);
+        const auto demo = Dup::Tests::ReadFile(path);
+        const auto bytes = std::as_bytes(std::span(demo.data(), demo.size()));
+        const auto prepared = PreviewWorker::Prepare(name, "SIN", bytes, static_cast<std::int64_t>(bytes.size()));
+        CHECK(prepared.Kind == PreviewKind::TEXT);
+        CHECK(prepared.Extension == "json");
+        const auto type = IdentifyFile(bytes, static_cast<std::int64_t>(bytes.size()), name);
+        CHECK(type.Id == "dm2");
+        const auto json = ParseJson(prepared.Text);
+        REQUIRE(json);
+        CHECK(json->Find("status")->Text == "complete");
+        CHECK(json->Find("map")->Text == "maps/test.bsp");
+        CHECK(json->Find("indexedFrames")->Number == 2);
+        const auto &rows = json->Find("packets")->Items;
+        REQUIRE(rows.size() == 3);
+        CHECK(rows[2].Find("frame")->Number == 8);
+        CHECK(rows[2].Find("deltaFrame")->Number == 7);
+        const auto archive = driver->Open(path);
+        CHECK(archive->GetFormatId() == "DM2");
+        const auto standalone = archive->ExtractToMemory(0, 4096);
+        CHECK(prepared.Text == std::string(reinterpret_cast<const char *>(standalone.data()), standalone.size()));
+        const auto source = archive->ExtractToMemory(1, 4096);
+        CHECK(std::ranges::equal(source, bytes));
+
+        const auto truncated = PreviewWorker::Prepare(name, "SIN", bytes.first(bytes.size() - 2), static_cast<std::int64_t>(bytes.size()));
+        const auto partial = ParseJson(truncated.Text);
+        REQUIRE(partial);
+        CHECK(partial->Find("status")->Text == "truncated packet length");
+        CHECK(partial->Find("indexedFrames")->Number == 2);
+    }
 }
 
 TEST_CASE("The preview worker reads an entry through its own archive handle; the newest request wins")
@@ -248,12 +301,22 @@ TEST_CASE("The preview worker reads an entry through its own archive handle; the
         CHECK(results.back().EntrySize == 76800);
         lock.unlock();
 
-        // an entry that does not exist is an error message, not a crash
+        // The font decoder needs all the bytes, including those past the hex-dump limit.
         request.Generation = 3;
-        request.Entry = 99;
+        request.FileName = "sample.ttf";
         worker.Submit(request);
         lock.lock();
         REQUIRE(done.wait_for(lock, std::chrono::seconds(10), [&] { return results.size() >= 3; }));
+        CHECK(results.back().Kind == PreviewKind::FONT);
+        CHECK(results.back().Bytes.size() == 76800);
+        lock.unlock();
+
+        // an entry that does not exist is an error message, not a crash
+        request.Generation = 4;
+        request.Entry = 99;
+        worker.Submit(request);
+        lock.lock();
+        REQUIRE(done.wait_for(lock, std::chrono::seconds(10), [&] { return results.size() >= 4; }));
         CHECK(results.back().Kind == PreviewKind::ERROR_MESSAGE);
     }
 }
