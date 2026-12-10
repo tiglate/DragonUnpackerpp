@@ -29,6 +29,7 @@ namespace Dup::Ui
 namespace
 {
 constexpr int SLIDER_STEPS = 1000;
+constexpr double SKELETAL_FPS = 25.0;
 } // namespace
 
 /// The drawing surface: renders the scene in the pose of the moment on every paint.
@@ -162,7 +163,6 @@ RigViewer::RigViewer(QWidget *parent)
         _speed->addItem(QString("%1x").arg(factor), factor);
     }
     _speed->setCurrentIndex(3);
-    _speed->setToolTip(tr("Speed of the playback (1x is the speed of the game, 25 frames per second)"));
     _timer->setInterval(33);
     _controls->hide();
 
@@ -186,7 +186,7 @@ RigViewer::RigViewer(QWidget *parent)
             StopPlaying();
             return;
         }
-        if (_scene == nullptr || _animation < 0)
+        if (Duration() <= 0)
         {
             return;
         }
@@ -205,13 +205,19 @@ void RigViewer::SetScene(std::shared_ptr<const Core::RigScene> scene, std::vecto
     StopPlaying();
     _scene = std::move(scene);
     _textures = std::move(textures);
+    const bool vertexAnimation = _scene != nullptr && !_scene->VertexFrames.empty();
     FrameAgain(); // the lighting and its brightness stay from one scene to the next
     _u = 0;
     {
         const QSignalBlocker blockerAnimations(_animations);
         const QSignalBlocker blockerSlider(_slider);
         _animations->clear();
-        if (_scene != nullptr)
+        if (vertexAnimation)
+        {
+            const auto &name = _scene->VertexAnimationName;
+            _animations->addItem(name.empty() ? tr("animation %1").arg(1) : QString::fromStdString(name), 0);
+        }
+        else if (_scene != nullptr)
         {
             for (std::size_t i = 0; i < _scene->Animations.size(); ++i)
             {
@@ -222,7 +228,8 @@ void RigViewer::SetScene(std::shared_ptr<const Core::RigScene> scene, std::vecto
         _animation = _animations->count() > 0 ? 0 : -1;
         _slider->setValue(0);
     }
-    _controls->setVisible(_scene != nullptr && !_scene->Animations.empty());
+    _speed->setToolTip(vertexAnimation ? QString{} : tr("Speed of the playback (1x is the speed of the game, 25 frames per second)"));
+    _controls->setVisible(_animation >= 0);
     UpdateControls();
     _canvas->update();
 }
@@ -241,35 +248,50 @@ void RigViewer::ChangeBrightness(int brighter)
     _camera.Brightness = std::clamp(brighter > 0 ? _camera.Brightness * 1.25 : _camera.Brightness / 1.25, 0.25, 8.0);
 }
 
-auto RigViewer::Seconds() const -> double
+auto RigViewer::Duration() const -> double
 {
-    if (_scene == nullptr || _animation < 0 || static_cast<std::size_t>(_animation) >= _scene->Animations.size())
-    {
+    if (_scene == nullptr || _animation < 0)
         return 0;
-    }
-    return _u * _scene->Animations[static_cast<std::size_t>(_animation)].Duration;
+    if (!_scene->VertexFrames.empty())
+        return _scene->VertexDuration;
+    return static_cast<std::size_t>(_animation) < _scene->Animations.size() ?
+               _scene->Animations[static_cast<std::size_t>(_animation)].Duration : 0;
+}
+
+auto RigViewer::GetPlaybackSeconds() const -> double
+{
+    return _u * Duration();
 }
 
 auto RigViewer::CurrentFrameImage(std::uint32_t width, std::uint32_t height) const -> Core::DecodedImage
 {
-    const auto pose = Core::EvaluateRig(*_scene, _animation, Seconds());
+    const double seconds = GetPlaybackSeconds();
+    const auto pose = Core::EvaluateRig(*_scene, _animation, seconds);
     std::vector<const Core::DecodedImage *> pictures;
     pictures.reserve(_textures.size());
     for (const auto &texture : _textures)
     {
         pictures.push_back(texture.get());
     }
-    return Core::RenderRig(*_scene, pose, _camera, width, height, {30, 32, 38}, pictures);
+    return Core::RenderRig(*_scene, pose, _camera, width, height, {30, 32, 38}, pictures, seconds);
 }
 
 void RigViewer::UpdateControls()
 {
-    _slider->setEnabled(_animation >= 0);
-    _play->setEnabled(_animation >= 0);
-    if (_scene != nullptr && _animation >= 0)
+    const double duration = Duration();
+    _slider->setEnabled(duration > 0);
+    _play->setEnabled(duration > 0);
+    if (_scene != nullptr && !_scene->VertexFrames.empty())
     {
-        const double duration = _scene->Animations[static_cast<std::size_t>(_animation)].Duration;
-        _hint->setText(tr("frame %1 / %2").arg(qRound(Seconds() * 25.0)).arg(qRound(duration * 25.0)));
+        const auto &frames = _scene->VertexFrames;
+        const auto next = std::upper_bound(frames.begin(), frames.end(), GetPlaybackSeconds(),
+                                           [](double seconds, const Core::RigVertexFrame &frame) { return seconds < frame.Time; });
+        const auto current = std::max<std::ptrdiff_t>(1, next - frames.begin());
+        _hint->setText(tr("frame %1 / %2").arg(current).arg(frames.size()));
+    }
+    else if (_animation >= 0)
+    {
+        _hint->setText(tr("frame %1 / %2").arg(qRound(GetPlaybackSeconds() * SKELETAL_FPS)).arg(qRound(duration * SKELETAL_FPS)));
     }
     else
     {
@@ -283,9 +305,9 @@ auto RigViewer::GetDescription() const -> QString
     {
         return {};
     }
-    if (_scene->Static)
+    if (_scene->Static || !_scene->VertexFrames.empty())
     {
-        return MeshViewer::tr("Mesh: %1 vertices, %2 triangles").arg(_scene->JointOf.size()).arg(_scene->Indices.size() / 3);
+        return MeshViewer::tr("Mesh: %1 vertices, %2 triangles").arg(_scene->Positions.size() / 3).arg(_scene->Indices.size() / 3);
     }
     return tr("Model: %1 limbs, %2 triangles, %3 animations").arg(_scene->Parent.size()).arg(_scene->Indices.size() / 3).arg(_scene->Animations.size());
 }
@@ -302,13 +324,13 @@ void RigViewer::SetPosition(double u)
 
 void RigViewer::OnTick()
 {
-    if (_scene == nullptr || _animation < 0)
+    const double duration = Duration();
+    if (duration <= 0)
     {
         StopPlaying();
         return;
     }
-    const double duration = std::max(_scene->Animations[static_cast<std::size_t>(_animation)].Duration, 1e-3);
-    _u = std::fmod(_u + _timer->interval() / 1000.0 * _speedFactor / duration, 1.0);
+    _u = std::fmod(_u + _timer->interval() / 1000.0 * _speedFactor / std::max(duration, 1e-3), 1.0);
     {
         const QSignalBlocker blocker(_slider);
         _slider->setValue(qRound(_u * SLIDER_STEPS));

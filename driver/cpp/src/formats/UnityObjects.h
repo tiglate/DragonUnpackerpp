@@ -35,10 +35,12 @@ class UnityObjectArchive : public Archive
     // bytes that have to be unpacked to read it: reading an object in a compressed bundle unpacks its whole block
     virtual auto PackedBlock(int64_t pos, int64_t &unpackBytes) -> int64_t;
     // size bytes at off of the stream file named by path (its last component)
-    virtual auto ResolveStream(const std::string &path, int64_t off, int64_t size, int64_t &pos) -> bool = 0;
+    virtual auto ResolveStream(const std::string &path, int64_t off, int64_t size, int64_t &pos,
+                               bool listSource = true) -> bool = 0;
+    virtual auto ResolveSerializedFile(const std::string &path, int64_t &pos, int64_t &size) -> bool;
     auto StreamRange(int64_t pos, int64_t len, const Sink &sink) -> int32_t;
     // Converts supported objects and records every exact serialized object range for the listing.
-    void AddObjects(int64_t base, int64_t size, const std::string &prefix);
+    void AddObjects(int64_t base, int64_t size, const std::string &prefix, bool includeRaw = true);
     void AddRawObjects();
     auto ExtractVirtual(const UfsVirt &v, const Sink &sink) -> int32_t;
 

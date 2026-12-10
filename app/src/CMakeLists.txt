@@ -19,6 +19,12 @@ add_library(Core STATIC
     Core/Extractor.cpp
     Core/ObjParser.cpp
     Core/Json.cpp
+    Core/SinModel.cpp
+    Core/SinBsp.cpp
+    Core/SinMapPalette.cpp
+    Core/SinPath.cpp
+    Core/SinArchiveModels.cpp
+    Core/SinExport.cpp
     Core/RigModel.cpp
     Core/RigRender.cpp
 Core/OutrageGraphics.cpp
@@ -35,9 +41,10 @@ Core/OofRender.cpp
     Core/HrfFile.cpp
     Core/RipNaming.cpp
     Core/PreviewWorker.cpp
+    ${PROJECT_SOURCE_DIR}/../driver/cpp/src/codecs/Dm2Demo.cpp
     Core/TgaDecoder.cpp
     Core/ThumbnailWorker.cpp)
-target_include_directories(Core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(Core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${PROJECT_SOURCE_DIR}/../driver/cpp/src)
 find_package(Threads REQUIRED)
 find_package(ZLIB REQUIRED)
 target_link_libraries(Core PUBLIC Dudi7 spdlog::spdlog Microsoft.GSL::GSL Threads::Threads ZLIB::ZLIB)
@@ -62,6 +69,7 @@ add_executable(dragonunpacker
     Ui/ModelViewer.cpp
     Ui/OptionsDialog.cpp
     Ui/PreviewPanel.cpp
+    Ui/StructuredText.cpp
     Ui/QtLogSink.cpp
     Ui/RigViewer.cpp
     Ui/ViewNavigation.cpp

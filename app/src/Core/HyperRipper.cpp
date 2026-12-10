@@ -556,6 +556,44 @@ auto FindUnityFs(CachedReader &r, std::int64_t start, const HyperRipper::Options
     return size >= field - start + 20 + packed && size <= r.Size() - start ? std::optional(Found{size, "bundle"}) : std::nullopt;
 }
 
+auto FindShovelAnb(CachedReader &r, std::int64_t start, const HyperRipper::Options &) -> std::optional<Found>
+{
+    // ANB has no length field. A Shovel Knight PAK record directly before it can
+    // still establish the extent when the archive's directory cannot be opened.
+    if (start < 32 || r.Size() - start < 64 || r.U32Le(start + 4) != 0 ||
+        r.U32Le(start + 8) != 1 || r.U32Le(start + 12) != 0 || r.U64Le(start + 16) != 0 ||
+        r.U32Le(start + 24) != 0 || r.U32Le(start + 28) != 1)
+        return std::nullopt;
+    const auto size = r.U64Le(start - 32);
+    const auto flags = r.U32Le(start - 12);
+    if (size < 64 || size > r.Size() - start || r.U64Le(start - 24) != 0 ||
+        flags < 0 || flags > 1 || r.U32Le(start - 4) != 0)
+        return std::nullopt;
+    const auto children = r.U64Le(start + 32);
+    if (children < 40 || children > size - 8 || children % 8 != 0)
+        return std::nullopt;
+    const auto animation = r.U64Le(start + children);
+    if (animation < 40 || animation > size - 40 || animation % 8 != 0 ||
+        r.U32Le(start + animation) != 13)
+        return std::nullopt;
+    return Found{size, "anb"};
+}
+
+auto FindWfLz(CachedReader &r, std::int64_t start, const HyperRipper::Options &) -> std::optional<Found>
+{
+    constexpr std::int64_t headerSize = 16;
+    if (r.Size() - start < headerSize + 4)
+        return std::nullopt;
+    const auto packed = r.U32Le(start + 4);
+    const auto unpacked = r.U32Le(start + 8);
+    if (packed < 4 || packed > r.Size() - start - headerSize || unpacked < 0 ||
+        r.U8(start + 12) != 0 || r.U8(start + 13) != 0 || r.U8(start + 14) != 0 ||
+        r.U8(start + 15) > std::min(unpacked, packed - 4) ||
+        r.U32Le(start + headerSize + packed - 4) != 0)
+        return std::nullopt;
+    return Found{headerSize + packed, "wflz"};
+}
+
 auto FindKtx(CachedReader &r, std::int64_t start, const HyperRipper::Options &) -> std::optional<Found>
 {
     const auto marker = r.U32Le(start + 12);
@@ -1546,6 +1584,8 @@ const std::vector<Signature> &AllSignatures()
         {"KTX2", "ktx2", "Khronos KTX 2 texture", std::string("\xabKTX 20\xbb\r\n\x1a\n", 12), &FindKtx2},
         {"FSB5", "fsb", "FMOD sound bank", "FSB5", &FindFsb5},
         {"UNITYFS", "bundle", "Unity asset bundle", std::string("UnityFS\0", 8), &FindUnityFs},
+        {"SHOVELANB", "anb", "Shovel Knight animation in a PAK record", "YCSN", &FindShovelAnb},
+        {"WFLZ", "wflz", "wfLZ compressed stream", "WFLZ", &FindWfLz},
         {"MIDI", "mid", "Standard MIDI file", "MThd", &FindMidi},
         {"VOC", "voc", "Creative Voice file", "Creative Voice File", &FindVoc},
         {"669", "669", "669 tracker module", "if", &FindModule669},

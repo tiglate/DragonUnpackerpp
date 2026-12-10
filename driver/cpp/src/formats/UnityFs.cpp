@@ -274,7 +274,7 @@ class UnityFsArchive : public UnityObjectArchive
 
     // Data referenced by a path of the bundle ("archive:/CAB-xxx/CAB-xxx.resS"): size bytes at off
     // in the file of that name
-    auto ResolveStream(const std::string &path, int64_t off, int64_t size, int64_t &pos) -> bool override
+    auto ResolveStream(const std::string &path, int64_t off, int64_t size, int64_t &pos, bool) -> bool override
     {
         const size_t slash = path.find_last_of('/');
         const std::string base = slash == std::string::npos ? path : path.substr(slash + 1);

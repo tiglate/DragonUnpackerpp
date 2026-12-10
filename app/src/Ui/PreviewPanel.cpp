@@ -4,19 +4,29 @@
 
 #include "Ui/PreviewPanel.h"
 
+#include "Core/SinExport.h"
 #include "Ui/ImageViewer.h"
 #include "Ui/MeshViewer.h"
 #include "Ui/RigViewer.h"
 #include "Ui/ModelViewer.h"
+#include "Ui/StructuredText.h"
 
 #include <QAudioOutput>
+#include <QComboBox>
+#include <QFileDialog>
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QImage>
 #include <QLabel>
 #include <QMediaPlayer>
+#include <QMenu>
+#include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QRawFont>
+#include <QSaveFile>
 #include <QSlider>
+#include <QSpinBox>
 #include <QHBoxLayout>
 #include <QStackedWidget>
 #include <QToolButton>
@@ -36,14 +46,40 @@ auto FormatTime(qint64 milliseconds) -> QString
 
 PreviewPanel::PreviewPanel(QWidget *parent)
     : QWidget(parent), _pages(new QStackedWidget(this)), _imagePage(new QWidget(this)), _image(new ImageViewer(_imagePage)), _mesh(new MeshViewer(this)), _model(new ModelViewer(this)), _rig(new RigViewer(this)), _text(new QPlainTextEdit(this)),
+      _structuredText(new StructuredText(_text)), _fontPage(new QWidget(this)), _fontFamily(new QComboBox(_fontPage)), _fontSize(new QSpinBox(_fontPage)), _fontSample(new QPlainTextEdit(_fontPage)),
       _message(new QLabel(this)), _audioPage(new QWidget(this)), _audioInfo(new QLabel(_audioPage)), _video(new QVideoWidget(_audioPage)), _playButton(new QPushButton(tr("Play"), _audioPage)),
-      _position(new QSlider(Qt::Horizontal, _audioPage)), _player(new QMediaPlayer(this)), _output(new QAudioOutput(this)), _note(new QLabel(this))
+      _position(new QSlider(Qt::Horizontal, _audioPage)), _player(new QMediaPlayer(this)), _output(new QAudioOutput(this)), _note(new QLabel(this)),
+      _export(new QToolButton(this)), _details(new QToolButton(this))
 {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     layout->addWidget(_pages, 1);
+    auto *actions = new QHBoxLayout();
+    actions->addStretch();
+    actions->addWidget(_details);
+    actions->addWidget(_export);
+    layout->addLayout(actions);
     layout->addWidget(_note);
+    _export->setText(tr("Export"));
+    _export->setPopupMode(QToolButton::InstantPopup);
+    auto *exportMenu = new QMenu(_export);
+    _exportObj = exportMenu->addAction(tr("Current pose as OBJ…"), this, [this] { ExportSinModel(false); });
+    _exportGltf = exportMenu->addAction(tr("Animation as glTF…"), this, [this] { ExportSinModel(true); });
+    _exportDemo = exportMenu->addAction(tr("Demo report as JSON…"), this, &PreviewPanel::ExportDemoReport);
+    _exportResource = exportMenu->addAction(tr("Resource report as JSON…"), this, &PreviewPanel::ExportResourceReport);
+    _exportEntities = exportMenu->addAction(tr("Map entities as ENT…"), this, &PreviewPanel::ExportMapEntities);
+    _export->setMenu(exportMenu);
+    _details->setObjectName("resourceDetails");
+    connect(_details, &QToolButton::clicked, this, [this] {
+        if (!_visualPage)
+            return;
+        const bool showDetails = _pages->currentWidget() != _text;
+        if (showDetails)
+            _structuredText->Show(_resourceReport, "json", false);
+        _pages->setCurrentWidget(showDetails ? _text : _visualPage);
+        _details->setText(showDetails ? tr("Preview") : tr("Details"));
+    });
     _note->setContentsMargins(6, 2, 6, 2);
     // a long note (the textures of a model) wraps instead of setting the minimum width of the window
     _note->setWordWrap(true);
@@ -54,6 +90,25 @@ PreviewPanel::PreviewPanel(QWidget *parent)
     _text->setReadOnly(true);
     _text->setLineWrapMode(QPlainTextEdit::NoWrap);
     _text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    _fontFamily->setAccessibleName(tr("Font family"));
+    _fontFamily->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    _fontSize->setAccessibleName(tr("Size"));
+    _fontSize->setRange(8, 144);
+    _fontSize->setValue(24);
+    _fontSize->setSuffix(" pt");
+    _fontSample->setAccessibleName(tr("Sample text"));
+    _fontSample->setPlainText("The quick brown fox jumps over the lazy dog.\n\n"
+                              "ABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n"
+                              "0123456789\n!?\"'&@#$%+-*/()[]");
+    auto *fontLayout = new QVBoxLayout(_fontPage);
+    auto *fontControls = new QHBoxLayout();
+    fontControls->addWidget(_fontFamily, 1);
+    fontControls->addWidget(_fontSize);
+    fontLayout->addLayout(fontControls);
+    fontLayout->addWidget(_fontSample, 1);
+    connect(_fontFamily, &QComboBox::currentTextChanged, this, &PreviewPanel::UpdateFontSample);
+    connect(_fontSize, &QSpinBox::valueChanged, this, &PreviewPanel::UpdateFontSample);
+
     _message->setAlignment(Qt::AlignCenter);
     _message->setWordWrap(true);
 
@@ -91,6 +146,7 @@ PreviewPanel::PreviewPanel(QWidget *parent)
     _pages->addWidget(_model);
     _pages->addWidget(_rig);
     _pages->addWidget(_text);
+    _pages->addWidget(_fontPage);
     _pages->addWidget(_audioPage);
 
     _player->setAudioOutput(_output);
@@ -126,6 +182,37 @@ PreviewPanel::PreviewPanel(QWidget *parent)
 PreviewPanel::~PreviewPanel()
 {
     StopMedia();
+    UnloadFont();
+}
+
+void PreviewPanel::UpdateFontSample()
+{
+    if (_fontFamily->currentIndex() < 0)
+        return;
+    const auto family = _fontFamily->currentText();
+    const auto pointSize = _fontSize->value();
+    QFont font = QFontDatabase::styles(family).contains(_fontStyle)
+                     ? QFontDatabase::font(family, _fontStyle, pointSize)
+                     : QFont(family, pointSize);
+    font.setStyleStrategy(QFont::NoFontMerging);
+    _fontSample->setFont(font);
+    if (_description != family)
+    {
+        _description = family;
+        if (_pages->currentWidget() == _fontPage)
+            emit DescriptionChanged(_description);
+    }
+}
+
+void PreviewPanel::UnloadFont()
+{
+    if (_fontId < 0)
+        return;
+    _fontFamily->clear();
+    _fontSample->setFont(QFont{});
+    _fontStyle.clear();
+    QFontDatabase::removeApplicationFont(_fontId);
+    _fontId = -1;
 }
 
 void PreviewPanel::StopMedia()
@@ -148,11 +235,79 @@ void PreviewPanel::StopMedia()
 void PreviewPanel::ShowMessage(const QString &text)
 {
     StopMedia();
+    UnloadFont();
+    _sinScene.reset();
+    _demoReport.clear();
+    ClearResourceReport();
+    _export->hide();
     _message->setText(text);
     _pages->setCurrentWidget(_message);
     _note->hide();
     _description.clear();
     emit DescriptionChanged(_description);
+}
+
+void PreviewPanel::ExportSinModel(bool animated)
+{
+    const auto scene = _sinScene;
+    if (!scene)
+        return;
+    const auto seconds = _rig->GetPlaybackSeconds();
+    const auto extension = animated ? QStringLiteral("gltf") : QStringLiteral("obj");
+    const auto filter = animated ? QStringLiteral("glTF (*.gltf)") : QStringLiteral("OBJ (*.obj)");
+    const auto path = ChooseExportPath(_sinName, extension, filter);
+    if (!path.isEmpty())
+        WriteExport(path, animated ? Core::ExportSinGltf(*scene) : Core::ExportSinObj(*scene, seconds));
+}
+
+void PreviewPanel::ExportDemoReport()
+{
+    const auto report = _demoReport;
+    const auto path = ChooseExportPath(_demoName, QStringLiteral("json"), QStringLiteral("JSON (*.json)"));
+    if (!path.isEmpty())
+        WriteExport(path, report);
+}
+
+void PreviewPanel::ExportResourceReport()
+{
+    const auto report = _resourceReport;
+    const auto path = ChooseExportPath(_resourceName, QStringLiteral("json"), QStringLiteral("JSON (*.json)"));
+    if (!path.isEmpty())
+        WriteExport(path, report);
+}
+
+void PreviewPanel::ClearResourceReport()
+{
+    _resourceReport.clear();
+    _mapEntities.clear();
+    _visualPage = nullptr;
+    _details->hide();
+    _exportResource->setVisible(false);
+    _exportEntities->setVisible(false);
+}
+
+void PreviewPanel::ExportMapEntities()
+{
+    const auto entities = _mapEntities;
+    const auto path = ChooseExportPath(_resourceName, QStringLiteral("ent"), QStringLiteral("ENT (*.ent)"));
+    if (!path.isEmpty())
+        WriteExport(path, entities);
+}
+
+auto PreviewPanel::ChooseExportPath(const QString &name, const QString &suffix, const QString &filter) -> QString
+{
+    QFileDialog dialog(this, tr("Export"), name + '.' + suffix, filter);
+    dialog.setAcceptMode(QFileDialog::AcceptSave);
+    dialog.setDefaultSuffix(suffix);
+    return dialog.exec() == QDialog::Accepted ? dialog.selectedFiles().value(0) : QString{};
+}
+
+void PreviewPanel::WriteExport(const QString &path, std::string_view contents)
+{
+    QSaveFile file(path);
+    const auto size = static_cast<qint64>(contents.size());
+    if (contents.empty() || !file.open(QIODevice::WriteOnly) || file.write(contents.data(), size) != size || !file.commit())
+        QMessageBox::warning(this, tr("Export"), tr("Cannot write %1").arg(path));
 }
 
 void PreviewPanel::ShowMedia(const Core::PreviewResult &result)
@@ -181,6 +336,11 @@ void PreviewPanel::ShowMedia(const Core::PreviewResult &result)
 
 void PreviewPanel::ShowResult(const Core::PreviewResult &result)
 {
+    UnloadFont();
+    _sinScene.reset();
+    _demoReport.clear();
+    ClearResourceReport();
+    _export->hide();
     _description.clear();
     switch (result.Kind)
     {
@@ -209,6 +369,22 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
         }
         break;
     }
+    case Core::PreviewKind::FONT: {
+        StopMedia();
+        const QByteArray bytes(reinterpret_cast<const char *>(result.Bytes.data()), static_cast<qsizetype>(result.Bytes.size()));
+        _fontId = QFontDatabase::addApplicationFontFromData(bytes);
+        const auto families = _fontId < 0 ? QStringList{} : QFontDatabase::applicationFontFamilies(_fontId);
+        if (families.isEmpty())
+        {
+            ShowMessage(tr("Cannot decode the font"));
+            return;
+        }
+        // Prefer the style in the file when the same family has other styles installed.
+        _fontStyle = QRawFont(bytes, _fontSize->value()).styleName();
+        _fontFamily->addItems(families);
+        _pages->setCurrentWidget(_fontPage);
+        break;
+    }
     case Core::PreviewKind::MESH:
         StopMedia();
         _mesh->SetMesh(result.Geometry);
@@ -228,6 +404,15 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
     case Core::PreviewKind::RIG:
         StopMedia();
         _rig->SetScene(result.Rig, result.RigTextures);
+        if (!result.ModelName.empty())
+        {
+            _sinScene = result.Rig;
+            _sinName = QFileInfo(QString::fromStdString(result.ModelName)).fileName();
+            _exportObj->setVisible(true);
+            _exportGltf->setVisible(true);
+            _exportDemo->setVisible(false);
+            _export->show();
+        }
         if (_modelAnimation)
         {
             _rig->SelectAnimation(*_modelAnimation);
@@ -241,13 +426,22 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
         break;
     case Core::PreviewKind::TEXT:
         StopMedia();
-        _text->setPlainText(QString::fromUtf8(result.Text.data(), static_cast<qsizetype>(result.Text.size())));
+        _structuredText->Show(result.Text, result.Extension, result.TextTruncated);
         _pages->setCurrentWidget(_text);
         _description = tr("Text");
+        if (!result.DemoName.empty())
+        {
+            _demoReport = result.Text;
+            _demoName = QFileInfo(QString::fromStdString(result.DemoName)).fileName();
+            _exportObj->setVisible(false);
+            _exportGltf->setVisible(false);
+            _exportDemo->setVisible(true);
+            _export->show();
+        }
         break;
     case Core::PreviewKind::HEX:
         StopMedia();
-        _text->setPlainText(QString::fromStdString(result.Text));
+        _structuredText->ShowPlain(QString::fromStdString(result.Text));
         _pages->setCurrentWidget(_text);
         _description = tr("Hex dump");
         break;
@@ -265,6 +459,24 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
     case Core::PreviewKind::NONE:
         ShowMessage(result.Message.empty() ? tr("No preview") : tr("No preview (%1)").arg(QString::fromStdString(result.Message)));
         return;
+    }
+    if (!result.ResourceReport.empty())
+    {
+        _resourceReport = result.ResourceReport;
+        _mapEntities = result.MapEntities;
+        _resourceName = QFileInfo(QString::fromStdString(result.ResourceName)).fileName();
+        _exportObj->setVisible(false);
+        _exportGltf->setVisible(false);
+        _exportDemo->setVisible(false);
+        _exportResource->setVisible(true);
+        _exportEntities->setVisible(!_mapEntities.empty());
+        _export->show();
+        if (_pages->currentWidget() != _text)
+        {
+            _visualPage = _pages->currentWidget();
+            _details->setText(tr("Details"));
+            _details->show();
+        }
     }
     if (result.Message.empty())
     {

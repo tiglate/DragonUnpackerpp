@@ -49,6 +49,7 @@ struct RipDiagnostics
     std::uint64_t DecodedStreams{0};
     std::uint64_t DecodeFailures{0};
     std::uint64_t LimitsReached{0};
+    bool ArchiveUnrecognized{false};
     std::string ArchiveFormat;
     std::string ArchiveError;
 };
@@ -115,6 +116,7 @@ class HyperRipper
         MpegOptions Mpeg;
         std::size_t BlockSize{4U * 1024 * 1024}; // bytes read at once (between 4 KiB and 256 MiB: only the speed changes)
         bool DeepScan{false};
+        bool ScanSignatures{true};
     };
 
     /// The types that can be found.

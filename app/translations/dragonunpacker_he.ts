@@ -149,6 +149,11 @@
 <context>
     <name>Dup::Ui::HyperRipperDialog</name>
     <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="483" />
+        <source>Archive driver did not recognize the input. Searched raw bytes.</source>
+        <translation>מנהל ההתקן לא זיהה את הקובץ. בוצע חיפוש בבתים הגולמיים.</translation>
+    </message>
+    <message>
         <location filename="../src/Ui/HyperRipperDialog.cpp" line="71" />
         <source>Leave out the formats that give many false positives</source>
         <translation>השמט פורמטים שנותנים הרבה תוצאות שגויות</translation>
@@ -1470,6 +1475,27 @@ Driver: %1, %2 formats
         <translation>נגן</translation>
     </message>
     <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="70" />
+        <source>Resource report as JSON…</source>
+        <translation>דוח המשאב כ־JSON…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="71" />
+        <source>Map entities as ENT…</source>
+        <translation>ישויות המפה כ־ENT…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
+        <source>Preview</source>
+        <translation>תצוגה מקדימה</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="477" />
+        <source>Details</source>
+        <translation>פרטים</translation>
+    </message>
+    <message>
         <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
         <source>Zoom out (Ctrl+wheel down, -)</source>
         <translation>התרחק (‏Ctrl+גלגלת למטה, -)</translation>
@@ -1559,6 +1585,53 @@ Driver: %1, %2 formats
         <location filename="../src/Ui/PreviewPanel.cpp" line="249" />
         <source>No preview (%1)</source>
         <translation>אין תצוגה מקדימה (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="93" />
+        <source>Font family</source>
+        <translation>משפחת גופנים</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="95" />
+        <source>Size</source>
+        <translation>גודל</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="99" />
+        <source>Sample text</source>
+        <translation>טקסט לדוגמה</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="379" />
+        <source>Cannot decode the font</source>
+        <translation>לא ניתן לפענח את הגופן</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="64" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="299" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="310" />
+        <source>Export</source>
+        <translation>ייצא</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="67" />
+        <source>Current pose as OBJ…</source>
+        <translation>התנוחה הנוכחית כ־OBJ…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="68" />
+        <source>Animation as glTF…</source>
+        <translation>הנפשה כ־glTF…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="310" />
+        <source>Cannot write %1</source>
+        <translation>לא ניתן לכתוב את %1</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="69" />
+        <source>Demo report as JSON…</source>
+        <translation>דוח ההקלטה כ־JSON…</translation>
     </message>
 </context>
 <context>

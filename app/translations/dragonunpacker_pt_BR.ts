@@ -149,6 +149,11 @@
 <context>
     <name>Dup::Ui::HyperRipperDialog</name>
     <message>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="483" />
+        <source>Archive driver did not recognize the input. Searched raw bytes.</source>
+        <translation>O driver não reconheceu o arquivo. A busca examinou os bytes brutos.</translation>
+    </message>
+    <message>
         <location filename="../src/Ui/HyperRipperDialog.cpp" line="79" />
         <location filename="../src/Ui/HyperRipperDialog.cpp" line="357" />
         <source>Scan</source>
@@ -1474,6 +1479,27 @@ Driver: %1, %2 formatos
         <translation>Reproduzir</translation>
     </message>
     <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="70" />
+        <source>Resource report as JSON…</source>
+        <translation>Relatório do recurso como JSON…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="71" />
+        <source>Map entities as ENT…</source>
+        <translation>Entidades do mapa como ENT…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
+        <source>Preview</source>
+        <translation>Visualização</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="477" />
+        <source>Details</source>
+        <translation>Detalhes</translation>
+    </message>
+    <message>
         <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
         <source>Zoom out (Ctrl+wheel down, -)</source>
         <translation>Diminuir o zoom (Ctrl+roda para baixo, -)</translation>
@@ -1563,6 +1589,53 @@ Driver: %1, %2 formatos
         <location filename="../src/Ui/PreviewPanel.cpp" line="249" />
         <source>No preview (%1)</source>
         <translation>Sem visualização (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="93" />
+        <source>Font family</source>
+        <translation>Família da fonte</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="95" />
+        <source>Size</source>
+        <translation>Tamanho</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="99" />
+        <source>Sample text</source>
+        <translation>Texto de exemplo</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="379" />
+        <source>Cannot decode the font</source>
+        <translation>Não foi possível decodificar a fonte</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="64" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="299" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="310" />
+        <source>Export</source>
+        <translation>Exportar</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="67" />
+        <source>Current pose as OBJ…</source>
+        <translation>Pose atual como OBJ…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="68" />
+        <source>Animation as glTF…</source>
+        <translation>Animação como glTF…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="310" />
+        <source>Cannot write %1</source>
+        <translation>Não foi possível gravar %1</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="69" />
+        <source>Demo report as JSON…</source>
+        <translation>Relatório da demo como JSON…</translation>
     </message>
 </context>
 <context>

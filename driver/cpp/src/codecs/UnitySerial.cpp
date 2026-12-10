@@ -226,6 +226,27 @@ auto Le32At(const uint8_t *b) -> uint32_t
     return static_cast<uint32_t>(b[0]) | (static_cast<uint32_t>(b[1]) << 8) | (static_cast<uint32_t>(b[2]) << 16) |
            (static_cast<uint32_t>(b[3]) << 24);
 }
+
+auto ReadExternals(Cursor c) -> std::vector<std::string>
+{
+    // After the aligned object records, each local script reference holds a file index and a 64-bit path ID.
+    const int64_t scriptBytes = static_cast<int64_t>(c.U32()) * 12;
+    c.Need(scriptBytes);
+    c.P += scriptBytes;
+    const uint32_t count = c.U32();
+    if (count > MaxTypes)
+        throw BadSerial();
+    std::vector<std::string> files;
+    files.reserve(count);
+    for (uint32_t i = 0; i < count; ++i)
+    {
+        c.ZString(4096); // unused asset path
+        c.Need(20);
+        c.P += 20; // GUID and reference type
+        files.push_back(c.ZString(4096));
+    }
+    return files;
+}
 } // namespace
 
 UnitySerialized::UnitySerialized(ReadFunc read, int64_t base, int64_t size)
@@ -235,6 +256,8 @@ UnitySerialized::UnitySerialized(ReadFunc read, int64_t base, int64_t size)
 
 auto UnitySerialized::Load() -> bool
 {
+    _objectIndex.clear();
+    Externals.clear();
     try
     {
         if (_size < 48)
@@ -360,6 +383,15 @@ auto UnitySerialized::Load() -> bool
                 throw BadSerial();
             o.Start += DataOffset;
         }
+        // Some files end at the object table. Keep their raw objects available even without a usable dependency list.
+        try
+        {
+            Externals = ReadExternals(c);
+        }
+        catch (const BadSerial &)
+        {
+            Externals.clear();
+        }
         return true;
     }
     catch (...)
@@ -368,6 +400,15 @@ auto UnitySerialized::Load() -> bool
         Objects.clear();
         return false;
     }
+}
+
+auto UnitySerialized::FindObject(int64_t pathId) -> const UsObject *
+{
+    if (_objectIndex.empty())
+        for (size_t i = 0; i < Objects.size(); ++i)
+            _objectIndex.try_emplace(Objects[i].PathID, i);
+    const auto found = _objectIndex.find(pathId);
+    return found == _objectIndex.end() ? nullptr : &Objects[found->second];
 }
 
 void UnitySerialized::Need(int64_t pos, int64_t len) const
@@ -605,7 +646,9 @@ auto UnitySerialized::ReadAnimation(const UsObject &o, std::string &name, std::s
         return false;
     const UsType &type = Types[static_cast<size_t>(o.TypeIdx)];
     const std::vector<UsNode> *nodes = &type.Nodes;
-    if (type.Synth && Version == 22 && UnityVersion.starts_with("2021.3."))
+    // These player versions use the same AnimationClip layout.
+    if (type.Synth && ((Version == 17 && UnityVersion == "2018.4.32f1") ||
+                       (Version == 22 && UnityVersion.starts_with("2021.3."))))
     {
         for (const auto &layout : Templates())
             if (layout.ClassID == AnimationClipClass)

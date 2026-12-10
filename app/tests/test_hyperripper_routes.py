@@ -6,6 +6,7 @@
 
 import gzip
 from pathlib import Path
+from runpy import run_path
 import struct
 import subprocess
 import sys
@@ -58,6 +59,32 @@ def main(app):
         extracted = [path for path in output.rglob("*") if path.is_file() and path.suffix.lower() == ".png"]
         assert sorted(path.name for path in extracted) == ["PNG@80.png", "cover.PNG"], extracted
         assert all(path.read_bytes() == image for path in extracted), extracted
+
+        # The same ANB must recover by name in a recognized container and by
+        # record extent when a PAK directory is unavailable.
+        helper = Path(__file__).resolve().parents[2] / "driver/tests/test_shovel_anb.py"
+        animation = run_path(str(helper))["fixture"]()
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zip_file:
+            zip_file.writestr("HUD/icon.anb", animation)
+        named = run(app, directory, f"--hyperripper={archive}", "--rip-diagnostics")
+        assert named.stdout.count(b"textures\\frame_0.tga") == 1, named.stdout
+        assert b"HUD\\icon.anb\\textures\\frame_0.tga" in named.stdout, named.stdout
+        assert b"source\\container.anb" not in named.stdout, named.stdout
+
+        damaged = directory / "damaged.pak"
+        header = struct.pack("<IIQQ", 0, 1, 24, 0)  # bad name-table pointer
+        record = struct.pack("<Q8xI4xq", len(animation), 0, 0)
+        damaged.write_bytes(header + struct.pack("<Q", 32) + record + animation)
+        salvaged = run(app, directory, f"--hyperripper={damaged}", "--rip-diagnostics")
+        assert b"SHOVELANB@64\\textures\\frame_0.tga" in salvaged.stdout, salvaged.stdout
+        assert b"Archive driver did not recognize the input." in salvaged.stderr, salvaged.stderr
+        output = directory / "salvaged"
+        run(app, directory, f"--settings={directory / 'settings.ini'}", f"--rip={damaged}",
+            f"--extract-all={output}", "--quit")
+        textures = list(output.rglob("*.tga"))
+        assert len(textures) == 1, textures
+        expected = struct.pack("<BBB9xHHBB", 0, 0, 2, 2, 2, 32, 0x28) + bytes((64, 32, 255, 255)) * 4
+        assert textures[0].read_bytes() == expected, textures[0]
 
 
 if __name__ == "__main__":

@@ -13,6 +13,8 @@ add_executable(dragonunpacker_tests
     test_oof_pose.cpp
     test_oof_render.cpp
     test_rig.cpp
+    test_sin_model.cpp
+    test_sin_export.cpp
     test_driver.cpp
     test_extractor.cpp
     test_extraction_job.cpp
@@ -51,6 +53,12 @@ set_tests_properties(unit PROPERTIES
 # Smoke tests of the application itself, without a display (Qt's offscreen platform).
 set(APP_ENV "DUP_PLUGIN=${PLUGIN_DEFAULT};QT_QPA_PLATFORM=offscreen")
 if (BUILD_TESTING)
+    add_executable(structured_text_tests test_structured_text.cpp ../src/Ui/StructuredText.cpp)
+    target_include_directories(structured_text_tests PRIVATE ${PROJECT_SOURCE_DIR}/src)
+    target_link_libraries(structured_text_tests PRIVATE Qt6::Widgets)
+    add_test(NAME structured_text COMMAND structured_text_tests)
+    set_tests_properties(structured_text PROPERTIES ENVIRONMENT "${APP_ENV}" TIMEOUT 60)
+
     target_sources(dragonunpacker PRIVATE test_dock_layout.cpp)
     target_compile_definitions(dragonunpacker PRIVATE DUP_TEST_DOCK_LAYOUT)
     add_test(NAME ui_dock_layout

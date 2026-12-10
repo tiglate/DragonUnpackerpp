@@ -11948,8 +11948,8 @@
 },
 {
 "cls": 74,
-"serialized": [22],
-"unity": ["2021.3.45f2"],
+"serialized": [17, 22],
+"unity": ["2018.4.32f1", "2021.3.45f2"],
 "tree": [
 [0, "AnimationClip", "Base", -1, 32768],
 [1, "string", "m_Name", -1, 557057],

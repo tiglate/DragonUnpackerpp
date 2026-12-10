@@ -67,13 +67,13 @@ void Line(DecodedImage &image, double x0, double y0, double x1, double y1)
 } // namespace
 
 auto RenderRig(const RigScene &scene, const std::vector<RigJointPose> &pose, const RigCamera &camera, std::uint32_t width, std::uint32_t height,
-               std::array<std::uint8_t, 3> background, const DecodedImage *texture) -> DecodedImage
+               std::array<std::uint8_t, 3> background, const DecodedImage *texture, double seconds) -> DecodedImage
 {
-    return RenderRig(scene, pose, camera, width, height, background, std::vector<const DecodedImage *>(std::max<std::size_t>(scene.Parts.size(), 1), texture));
+    return RenderRig(scene, pose, camera, width, height, background, std::vector<const DecodedImage *>(std::max<std::size_t>(scene.Parts.size(), 1), texture), seconds);
 }
 
 auto RenderRig(const RigScene &scene, const std::vector<RigJointPose> &pose, const RigCamera &camera, std::uint32_t width, std::uint32_t height,
-               std::array<std::uint8_t, 3> background, const std::vector<const DecodedImage *> &textures) -> DecodedImage
+               std::array<std::uint8_t, 3> background, const std::vector<const DecodedImage *> &textures, double seconds) -> DecodedImage
 {
     DecodedImage image;
     image.Width = width;
@@ -86,7 +86,10 @@ auto RenderRig(const RigScene &scene, const std::vector<RigJointPose> &pose, con
         image.Rgba[i + 2] = background[2];
         image.Rgba[i + 3] = 255;
     }
-    if (width < 2 || height < 2 || scene.JointOf.empty() || pose.size() != scene.Parent.size())
+    const bool hasJoints = !scene.JointOf.empty();
+    const std::size_t count = hasJoints ? scene.JointOf.size() : scene.Positions.size() / 3;
+    if (width < 2 || height < 2 || count == 0 || scene.Uvs.size() / 2 < count ||
+        scene.Positions.size() / 3 < count || pose.size() != scene.Parent.size())
     {
         return image;
     }
@@ -97,16 +100,18 @@ auto RenderRig(const RigScene &scene, const std::vector<RigJointPose> &pose, con
     const double scale = std::min(width, height) * 0.45 / scene.Radius * camera.Zoom;
     const double ox = width / 2.0 + camera.PanX;
     const double oy = height / 2.0 + camera.PanY;
-    const std::size_t count = scene.JointOf.size();
     // the lightmaps of a level light it in place of the shading by the camera
     const bool lit = camera.Lighting && scene.Lightmap != nullptr && scene.Lightmap->Width > 0 && scene.Lightmap->Height > 0 &&
                      scene.Lightmap->Rgba.size() >= static_cast<std::size_t>(scene.Lightmap->Width) * scene.Lightmap->Height * 4 &&
                      scene.LightUvs.size() == scene.Uvs.size();
     std::vector<Vertex> view(count);
+    const auto animated = scene.VertexFrames.empty() ? std::vector<float>{} : EvaluateRigVertices(scene, seconds);
+    const auto &positions = animated.size() == scene.Positions.size() ? animated : scene.Positions;
+    const RigJointPose identity;
     for (std::size_t v = 0; v < count; ++v)
     {
-        const auto &joint = pose[scene.JointOf[v]];
-        const double px = scene.Positions[v * 3], py = scene.Positions[v * 3 + 1], pz = scene.Positions[v * 3 + 2];
+        const auto &joint = hasJoints ? pose[scene.JointOf[v]] : identity;
+        const double px = positions[v * 3], py = positions[v * 3 + 1], pz = positions[v * 3 + 2];
         const double wx = joint.R[0] * px + joint.R[1] * py + joint.R[2] * pz + joint.O[0] - scene.Center[0];
         const double wy = joint.R[3] * px + joint.R[4] * py + joint.R[5] * pz + joint.O[1] - scene.Center[1];
         const double wz = joint.R[6] * px + joint.R[7] * py + joint.R[8] * pz + joint.O[2] - scene.Center[2];

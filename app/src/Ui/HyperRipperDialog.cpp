@@ -404,7 +404,8 @@ void HyperRipperDialog::StartOrCancel()
         return;
     }
     Core::HyperRipper::Options options = GetOptions();
-    if (options.Types.empty())
+    options.ScanSignatures = !options.Types.empty();
+    if (!options.ScanSignatures && _driver == nullptr)
     {
         _status->setText(tr("Select at least one type"));
         return;
@@ -476,6 +477,10 @@ void HyperRipperDialog::Poll()
     if (!diagnostics.ArchiveFormat.empty())
     {
         summary += "\n" + tr("Archive driver opened %1").arg(QString::fromStdString(diagnostics.ArchiveFormat));
+    }
+    else if (diagnostics.ArchiveUnrecognized && GetOptions().ScanSignatures)
+    {
+        summary += "\n" + tr("Archive driver did not recognize the input. Searched raw bytes.");
     }
     if (diagnostics.DecodedStreams || diagnostics.DecodeFailures || diagnostics.LimitsReached)
     {

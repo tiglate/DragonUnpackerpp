@@ -168,6 +168,10 @@ auto RipList(int argc, char **argv, const std::string &file) -> int
             {
                 std::fprintf(stderr, "Archive driver opened %s\n", d.ArchiveFormat.c_str());
             }
+            else if (d.ArchiveUnrecognized)
+            {
+                std::fprintf(stderr, "Archive driver did not recognize the input. Searched raw bytes.\n");
+            }
             if (!d.ArchiveError.empty())
             {
                 std::fprintf(stderr, "%s\n", d.ArchiveError.c_str());

@@ -3,6 +3,9 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "Core/FileTypes.h"
+#include "Core/SinMapPalette.h"
+#include "Core/SinPath.h"
+#include "codecs/Dm2Demo.h"
 
 #include "Core/ListTemplate.h"
 
@@ -95,6 +98,21 @@ struct Signature
 };
 
 // ---- validators ----------------------------------------------------------------------------------------------------
+
+auto IsDm2(const Head &h) -> int
+{
+    return h.FileSize() >= 0 && Dud::ProbeDm2(h.Bytes(), static_cast<std::uint64_t>(h.FileSize())) ? 100 : 0;
+}
+
+auto IsSinPalette(const Head &h) -> int
+{
+    return IsSinMapPalette(h.Bytes(), h.FileSize()) ? 95 : 0;
+}
+
+auto IsSinNavigation(const Head &h) -> int
+{
+    return h.FileSize() >= 0 && IsSinPath(h.Bytes(), static_cast<std::uint64_t>(h.FileSize())) ? 95 : 0;
+}
 
 auto IsBmp(const Head &h) -> int
 {
@@ -533,6 +551,10 @@ const std::vector<Signature> &Table()
         {"woff", "WOFF font", "woff", Cat::FONT, 0, "wOFF", 100, nullptr},
         {"woff2", "WOFF2 font", "woff2", Cat::FONT, 0, "wOF2", 100, nullptr},
         {"oof", "Descent 3 model", "oof", Cat::MODEL, 0, "PSPO", 100, nullptr},
+        {"sbm", "SiN mesh", "sbm", Cat::MODEL, 0, std::string_view("SBM \x01\0\0\0", 8), 100, nullptr},
+        {"sam", "SiN vertex animation", "sam", Cat::MODEL, 0, std::string_view("SAM \x01\0\0\0", 8), 100, nullptr},
+        {"dm2", "SiN demo recording", "dm2", Cat::DATA, 4, std::string_view("\x0d\x04\0\0\0", 5), 100, &IsDm2},
+        {"dm2", "Quake II demo recording", "dm2", Cat::DATA, 4, std::string_view("\x0c\x22\0\0\0", 5), 100, &IsDm2},
         {"d3fnt", "Descent 3 bitmap font", "fnt", Cat::FONT, 0, std::string_view("\xBA\xBA\xED\xFE", 4), 100, nullptr},
         {"bmfont", "BMFont binary descriptor", "fnt", Cat::FONT, 0, std::string_view("BMF\x03", 4), 100, nullptr},
         // models and levels
@@ -543,6 +565,9 @@ const std::vector<Signature> &Table()
         {"mdl", "Quake model (MDL)", "mdl", Cat::MODEL, 0, "IDPO", 100, nullptr},
         {"spr", "Quake sprite", "spr", Cat::IMAGE, 0, "IDSP", 100, nullptr},
         {"bsp", "Quake 2/3 level (BSP)", "bsp", Cat::MODEL, 0, "IBSP", 100, nullptr},
+        {"bsp", "SiN level (RBSP)", "bsp", Cat::MODEL, 0, std::string_view("RBSP\x01\0\0\0", 8), 100, nullptr},
+        {"pal", "SiN renderer palette", "pal", Cat::DATA, 1, "\x01\x02\x03\x04", 95, &IsSinPalette},
+        {"pth", "SiN navigation data", "pth", Cat::DATA, 8, std::string_view("SIN\0", 4), 95, &IsSinNavigation},
         {"bsp", "Source engine level (BSP)", "bsp", Cat::MODEL, 0, "VBSP", 100, nullptr},
         {"fbx", "Autodesk FBX (binary)", "fbx", Cat::MODEL, 0, std::string_view("Kaydara FBX Binary  \0", 21), 100, nullptr},
         {"glb", "glTF binary", "glb", Cat::MODEL, 0, "glTF", 100, nullptr},

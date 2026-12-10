@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace Dud
@@ -82,6 +83,7 @@ class UnitySerialized
     // Read the types and the objects: false when the file is not supported (not a serialized
     // file, big endian...), never throws
     auto Load() -> bool;
+    auto FindObject(int64_t pathId) -> const UsObject *;
     // Read the fields of an object (only the ones the callers need are kept)
     auto ReadObject(const UsObject &o, UsFields &fields) -> bool;
     auto ReadAnimation(const UsObject &o, std::string &name, std::string &json) const -> bool;
@@ -100,6 +102,7 @@ class UnitySerialized
     std::string UnityVersion; // ex: 2019.3.10f1
     std::vector<UsType> Types;
     std::vector<UsObject> Objects;
+    std::vector<std::string> Externals; // file IDs are one-based indexes into this list
     // Test hook: use the built-in layouts even when the file has type trees
     bool ForceTemplates = false;
 
@@ -116,5 +119,6 @@ class UnitySerialized
     int64_t _objStart = 0;
     int64_t _objEnd = 0;
     int _budget = 0;
+    std::unordered_map<int64_t, size_t> _objectIndex;
 };
 } // namespace Dud
