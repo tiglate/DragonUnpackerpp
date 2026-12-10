@@ -2678,11 +2678,121 @@ def unity_harness_bundle():
     return [("CAB-obj", 4, serialized_file(22, objs, True, True)), ("CAB-obj.resS", 0, DATA)]
 
 
+def miles_flt_fixture():
+    base = 0x23000000
+    rdata = bytearray(0x400)
+    strs, cursor = {}, 0x200
+    def add_str(s):
+        nonlocal cursor
+        if s not in strs:
+            b = s.encode("ascii") + b"\x00"
+            rdata[cursor:cursor + len(b)] = b
+            strs[s] = base + 0x2000 + cursor
+            cursor += len(b)
+        return strs[s]
+    def add_imp_name(s):
+        nonlocal cursor
+        cursor = (cursor + 1) & ~1
+        rva = 0x2000 + cursor
+        b = struct.pack("<H", 0) + s.encode("ascii") + b"\x00"
+        rdata[cursor:cursor + len(b)] = b
+        cursor += len(b)
+        return rva
+
+    s_dll = add_str("mss_test.flt") - base
+    s_rib_main = add_str("_RIB_Main@8") - base
+    s_mss32 = add_str("mss32.dll") - base
+    hn_reg = add_imp_name("RIB_register_interface")
+    hn_alloc = add_imp_name("_AIL_mem_alloc_lock@4")
+    v_pipe = add_str("MSS pipeline filter")
+    v_samp = add_str("Pipeline filter sample services")
+    v_qattr = add_str("PROVIDER_query_attribute")
+    v_start = add_str("FLT_startup")
+    v_opens = add_str("FLTSMP_open_sample")
+    v_sattr = add_str("FLTSMP_sample_attribute")
+    v_name, v_ver, v_flags = add_str("Name"), add_str("Version"), add_str("Flags")
+    v_center, v_fname = add_str("Bandpass Center"), add_str("Synthetic BandPass Filter")
+
+    struct.pack_into("<IIHHIIIIIII", rdata, 0x00, 0, 1123496947, 0, 0, s_dll, 1, 1, 1, 0x2028, 0x202c, 0x2030)
+    struct.pack_into("<IIH", rdata, 0x28, 0x1000, s_rib_main, 0)
+    struct.pack_into("<IIIII", rdata, 0x40, 0x2070, 0, 0, s_mss32, 0x2080)
+    struct.pack_into("<III", rdata, 0x70, hn_reg, hn_alloc, 0)
+    struct.pack_into("<III", rdata, 0x80, hn_reg, hn_alloc, 0)
+    rsds = b"RSDS" + bytes(16) + struct.pack("<I", 1) + b"D:\\mss\\mss_test.pdb\x00"
+    rdata[0xb0:0xb0 + len(rsds)] = rsds
+    struct.pack_into("<IIHHIIII", rdata, 0x90, 0, 1123496947, 0, 0, 2, len(rsds), 0x20b0, 0x6b0)
+
+    for i, e in enumerate([
+        (0, v_qattr, base + 0x1040, 0), (0, v_start, base + 0x1070, 0),
+        (1, v_name, 0xFFFFFF9C, 7), (1, v_ver, 0xFFFFFF9B, 3), (1, v_flags, 0, 3),
+    ]):
+        struct.pack_into("<IIII", rdata, 0x100 + i * 16, *e)
+    for i, e in enumerate([
+        (0, v_opens, base + 0x1080, 0), (0, v_sattr, base + 0x10a0, 0),
+        (1, v_center, 1, 4), (2, v_center, 1, 4),
+    ]):
+        struct.pack_into("<IIII", rdata, 0x160 + i * 16, *e)
+
+    text = bytearray(0x200)
+    iat_reg, iat_alloc = base + 0x2080, base + 0x2084
+    c = (b"\x83\x7c\x24\x08\x00\x74\x2e"
+         b"\x8b\x4c\x24\x04\x68" + struct.pack("<I", base + 0x2100) + b"\x6a\x05\x68" + struct.pack("<I", v_pipe) + b"\x51\xff\x15" + struct.pack("<I", iat_reg) +
+         b"\x8b\x4c\x24\x04\x68" + struct.pack("<I", base + 0x2160) + b"\x6a\x04\x68" + struct.pack("<I", v_samp) + b"\x51\xff\x15" + struct.pack("<I", iat_reg) +
+         b"\xb8\x01\x00\x00\x00\xc2\x08\x00")
+    text[0x00:len(c)] = c
+    q = (b"\x8b\x44\x24\x04\x83\xf8\x9c\x75\x08\xb8" + struct.pack("<I", v_fname) + b"\xc2\x04\x00"
+         b"\x83\xf8\x9b\x75\x08\xb8\x00\x07\x00\x00\xc2\x04\x00\xb8\x01\x00\x00\x00\xc2\x04\x00")
+    text[0x40:0x40 + len(q)] = q
+    text[0x70:0x73] = b"\x33\xc0\xc3"
+    osmp = b"\x6a\x20\xff\x15" + struct.pack("<I", iat_alloc) + b"\xc7\x40\x0c" + struct.pack("<I", 0x44fa0000) + b"\xc2\x08\x00"
+    text[0x80:0x80 + len(osmp)] = osmp
+    text[0xa0:0xaa] = b"\x8b\x54\x24\x04\x8b\x42\x0c\xc2\x08\x00"
+
+    def ver_block(key, val_bytes, is_text, children=b""):
+        kb = key.encode("utf-16le") + b"\x00\x00"
+        body = kb + b"\x00" * ((-(6 + len(kb))) & 3) + val_bytes
+        if children:
+            body += b"\x00" * ((-(6 + len(body))) & 3) + children
+        return struct.pack("<HHH", 6 + len(body), (len(val_bytes) // 2) if is_text else len(val_bytes), 1 if is_text else 0) + body
+
+    vs = ver_block("VS_VERSION_INFO", b"\xbd\x04\xef\xfe" + bytes(48), False,
+                   ver_block("StringFileInfo", b"", True,
+                             ver_block("040904E4", b"", True,
+                                       ver_block("FileVersion", "7.0b\x00".encode("utf-16le"), True))))
+    rsrc = bytearray(0x200)
+    struct.pack_into("<IIHHHHII", rsrc, 0x00, 0, 0, 0, 0, 0, 1, 16, 0x80000018)
+    struct.pack_into("<IIHHHHII", rsrc, 0x18, 0, 0, 0, 0, 0, 1, 1, 0x80000030)
+    struct.pack_into("<IIHHHHII", rsrc, 0x30, 0, 0, 0, 0, 0, 1, 0x409, 0x48)
+    struct.pack_into("<IIII", rsrc, 0x48, 0x3060, len(vs), 0, 0)
+    rsrc[0x60:0x60 + len(vs)] = vs
+
+    hdr = bytearray(0x400)
+    hdr[0:2] = b"MZ"
+    struct.pack_into("<I", hdr, 0x3c, 0x40)
+    struct.pack_into("<4sHHIIIHH", hdr, 0x40, b"PE\x00\x00", 0x14c, 3, 1123496947, 0, 0, 0xe0, 0x210e)
+    opt = 0x58
+    struct.pack_into("<HBBIIIIII", hdr, opt, 0x10b, 7, 10, 0x200, 0x600, 0, 0x1000, 0x1000, 0x2000)
+    struct.pack_into("<IIIHHHHHHIIIIHHIIIIII", hdr, opt + 28,
+                     base, 0x1000, 0x200, 4, 0, 0, 0, 4, 0, 0, 0x4000, 0x400, 0, 2, 0, 0x100000, 0x1000, 0x100000, 0x1000, 0, 16)
+    dd = opt + 96
+    struct.pack_into("<II", hdr, dd + 0 * 8, 0x2000, 0x34)
+    struct.pack_into("<II", hdr, dd + 1 * 8, 0x2040, 40)
+    struct.pack_into("<II", hdr, dd + 2 * 8, 0x3000, 0x200)
+    struct.pack_into("<II", hdr, dd + 6 * 8, 0x2090, 28)
+    for i, s in enumerate([
+        (b".text\x00\x00\x00", 0x200, 0x1000, 0x200, 0x400, 0x60000020),
+        (b".rdata\x00\x00", 0x400, 0x2000, 0x400, 0x600, 0x40000040),
+        (b".rsrc\x00\x00\x00", 0x200, 0x3000, 0x200, 0xa00, 0x40000040),
+    ]):
+        struct.pack_into("<8sIIIIIIHHI", hdr, opt + 0xe0 + i * 40, s[0], s[1], s[2], s[3], s[4], 0, 0, 0, 0, s[5])
+    return bytes(hdr + text + rdata + rsrc)
+
+
 RNC_PAYLOAD += bytes(range(256)) * 20 + b"\0" * 500 + bytes((i * 7 + i // 3) & 255 for i in range(3000))
 
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
-for name, demo in [("sin-demo.dm2", dm2_demo(True)), ("q2-demo.dm2", dm2_demo(False))]:
+for name, demo in [("sin-demo.dm2", dm2_demo(True)), ("q2-demo.dm2", dm2_demo(False)), ("sin-filter.flt", miles_flt_fixture())]:
     with open(os.path.join(out, name), "wb") as f:
         f.write(demo)
 shovel_fixture = shovel_pak()

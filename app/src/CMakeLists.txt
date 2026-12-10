@@ -42,6 +42,7 @@ Core/OofRender.cpp
     Core/RipNaming.cpp
     Core/PreviewWorker.cpp
     ${PROJECT_SOURCE_DIR}/../driver/cpp/src/codecs/Dm2Demo.cpp
+    ${PROJECT_SOURCE_DIR}/../driver/cpp/src/codecs/MilesPlugin.cpp
     Core/TgaDecoder.cpp
     Core/ThumbnailWorker.cpp)
 target_include_directories(Core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE ${PROJECT_SOURCE_DIR}/../driver/cpp/src)

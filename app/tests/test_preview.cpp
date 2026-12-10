@@ -263,6 +263,60 @@ TEST_CASE("SiN and Quake II demos have the same reports within or outside an arc
     }
 }
 
+TEST_CASE("Miles Sound System .flt plugins decode identically inside and outside SiN archives")
+{
+    const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
+    const auto path = Dup::Tests::Fixture("sin-filter.flt");
+    const auto raw = Dup::Tests::ReadFile(path);
+    const auto bytes = std::as_bytes(std::span(raw.data(), raw.size()));
+
+    const auto prepared = PreviewWorker::Prepare("miles/sin-filter.flt", "SIN", bytes, static_cast<std::int64_t>(bytes.size()));
+    CHECK(prepared.Kind == PreviewKind::TEXT);
+    CHECK(prepared.Extension == "json");
+    CHECK(prepared.ResourceName == "miles/sin-filter");
+    CHECK(prepared.ResourceReport == prepared.Text);
+
+    const auto fullType = IdentifyFile(bytes, static_cast<std::int64_t>(bytes.size()), "carved.bin");
+    CHECK(fullType.Id == "flt");
+    CHECK(fullType.Confidence == 100);
+    const auto headType = IdentifyFile(bytes.first(0x400), static_cast<std::int64_t>(bytes.size()), "miles/mssds3d.flt");
+    CHECK(headType.Id == "flt");
+    CHECK(headType.Confidence == 95);
+    const auto regularDll = IdentifyFile(bytes.first(0x400), static_cast<std::int64_t>(bytes.size()), "ref_gl.dll");
+    CHECK(regularDll.Id == "dll");
+
+    const auto json = ParseJson(prepared.Text);
+    REQUIRE(json);
+    CHECK(json->Find("kind")->Text == "Miles pipeline filter (FLT)");
+    CHECK(json->Find("module")->Text == "mss_test.flt");
+    CHECK(json->Find("registration")->Text == "complete");
+    REQUIRE(json->Find("versionInfo") != nullptr);
+    CHECK(json->Find("versionInfo")->Find("FileVersion")->Text == "7.0b");
+    const auto &providers = json->Find("providers")->Items;
+    REQUIRE(providers.size() == 1);
+    CHECK(providers[0].Find("name")->Text == "Synthetic BandPass Filter");
+    CHECK(providers[0].Find("version")->Text == "7.0");
+    const auto &interfaces = providers[0].Find("interfaces")->Items;
+    REQUIRE(interfaces.size() == 2);
+    CHECK(interfaces[0].Find("name")->Text == "MSS pipeline filter");
+    CHECK(interfaces[1].Find("name")->Text == "Pipeline filter sample services");
+    const auto &sampleProps = interfaces[1].Find("properties")->Items;
+    REQUIRE(sampleProps.size() == 2);
+    CHECK(sampleProps[0].Find("name")->Text == "Bandpass Center");
+    CHECK(sampleProps[0].Find("value")->Number == doctest::Approx(2000.0));
+
+    const auto archive = driver->Open(path);
+    CHECK(archive->GetFormatId() == "MILESRIB");
+    const auto standalone = archive->ExtractToMemory(0, 16384);
+    CHECK(prepared.Text == std::string(reinterpret_cast<const char *>(standalone.data()), standalone.size()));
+    const auto source = archive->ExtractToMemory(1, 16384);
+    CHECK(std::ranges::equal(source, bytes));
+
+    const auto truncated = PreviewWorker::Prepare("miles/sin-filter.flt", "SIN", bytes.first(64), static_cast<std::int64_t>(bytes.size()));
+    CHECK(truncated.Kind == PreviewKind::HEX);
+    CHECK(truncated.Message.find("exceeds the preview size limit") != std::string::npos);
+}
+
 TEST_CASE("The preview worker reads an entry through its own archive handle; the newest request wins")
 {
     const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
