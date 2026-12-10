@@ -290,7 +290,7 @@ auto LoadPe(std::span<const std::byte> bytes, bool mapImage) -> std::optional<Pe
         const auto optionalSize = FileU16(bytes, pe + 20);
         const auto characteristics = FileU16(bytes, pe + 22);
         const std::size_t opt = pe + 24;
-        if (machine != 0x14c || (characteristics & 0x2000) == 0 || optionalSize < 0x60 || opt > bytes.size() - optionalSize ||
+        if (machine != 0x14c || (characteristics & 0x2000) == 0 || optionalSize < 0x60 || optionalSize > bytes.size() - opt ||
             FileU16(bytes, opt) != 0x10b || sectionCount == 0 || sectionCount > 96)
             return std::nullopt;
 
