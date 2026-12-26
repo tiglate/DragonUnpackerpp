@@ -470,6 +470,7 @@ TRANSLATIONS = {
         "No se puede reproducir este sonido: %1", "Impossibile riprodurre questo suono: %1", "Impossible de lire ce son : %1", "Dieser Ton kann nicht wiedergegeben werden: %1", "Nie można odtworzyć tego dźwięku: %1",
         "Не удалось воспроизвести этот звук: %1", "无法播放此声音：%1", "このサウンドを再生できません：%1", "تعذّر تشغيل هذا الصوت: %1", "לא ניתן לנגן את הצליל הזה: %1"),
     "Sound (%1, %2)": ("Sonido (%1, %2)", "Suono (%1, %2)", "Son (%1, %2)", "Ton (%1, %2)", "Dźwięk (%1, %2)", "Звук (%1, %2)", "声音（%1，%2）", "サウンド（%1、%2）", "صوت (%1، %2)", "צליל (%1, %2)"),
+    ", %1 frames": (", %1 fotogramas", ", %1 fotogrammi", ", %1 images", ", %1 Einzelbilder", ", klatki: %1", ", кадров: %1", "，%1 帧", "、%1 フレーム", "، الإطارات: %1", ", פריימים: %1"),
     "Image %1 x %2": ("Imagen %1 x %2", "Immagine %1 x %2", "Image %1 x %2", "Bild %1 x %2", "Obraz %1 x %2", "Изображение %1 × %2", "图像 %1 × %2", "画像 %1 × %2", "صورة %1 × %2", "תמונה %1 × %2"),
     "Cannot decode the image": (
         "No se puede decodificar la imagen", "Impossibile decodificare l'immagine", "Impossible de décoder l'image", "Das Bild kann nicht dekodiert werden", "Nie można zdekodować obrazu", "Не удалось декодировать изображение",
@@ -489,6 +490,7 @@ TRANSLATIONS = {
 }
 
 PT_BR = {
+    ", %1 frames": ", %1 quadros",
     "Model as OBJ…": "Modelo como OBJ…",
     "Model as glTF…": "Modelo como glTF…",
     "Resource report as JSON…": "Relatório do recurso como JSON…",

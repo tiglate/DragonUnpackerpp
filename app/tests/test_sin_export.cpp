@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "Core/Json.h"
+#include "Core/ObjParser.h"
 #include "Core/RigModel.h"
 #include "Core/SinExport.h"
 #include "TestSupport.h"
@@ -76,4 +77,44 @@ TEST_CASE("SiN exports reject invalid mesh indices and mismatched animation fram
     scene.VertexFrames.back().Positions.pop_back();
     CHECK(ExportSinObj(scene, 0).empty());
     CHECK(ExportSinGltf(scene).empty());
+}
+
+TEST_CASE("SiN glTF has an animated node for each attachment")
+{
+    auto scene = AnimationScene();
+    scene.Attachments.push_back({"gun", {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}}, {{0, 0, 0, 1}, {0, 1, 0, 0}, {1, 0, 0, 0}}});
+    const auto parsed = ParseJson(ExportSinGltf(scene));
+    REQUIRE(parsed);
+    CHECK(parsed->Find("scenes")->Items.at(0).Find("nodes")->Items.size() == 2);
+    const auto &node = parsed->Find("nodes")->Items.at(1);
+    CHECK(node.Find("name")->Text == "gun");
+    CHECK(node.Find("translation")->Items.at(2).Number == 3);
+    CHECK(node.Find("rotation")->Items.at(3).Number == 1);
+    const auto &animation = parsed->Find("animations")->Items.at(0);
+    REQUIRE(animation.Find("channels")->Items.size() == 3);
+    const auto &accessors = parsed->Find("accessors")->Items;
+    for (const std::size_t channel : {1U, 2U})
+    {
+        CHECK(animation.Find("channels")->Items.at(channel).Find("target")->Find("node")->Number == 1);
+        const auto output = static_cast<std::size_t>(animation.Find("samplers")->Items.at(channel).Find("output")->Number);
+        CHECK(accessors.at(output).Find("count")->Number == 4); // three poses, and the last one held to the end
+    }
+    scene.Attachments[0].Rotations.pop_back();
+    CHECK(ExportSinGltf(scene).empty());
+}
+
+TEST_CASE("The meshes of an OBJ keep their texture coordinates in both exports")
+{
+    const auto mesh = ParseObj("v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 0.75\nvt 0.5 0.5\nf 1/1 2/2 3/3\nf 1/4/1 3/3/1 4/-1/1\n");
+    REQUIRE(mesh);
+    CHECK(mesh->CornerUvs == std::vector<float>{0, 0, 1, 0, 1, 0.75F, 0.5F, 0.5F, 1, 0.75F, 0.5F, 0.5F});
+    const auto scene = ParseRigGltf(ExportMesh(*mesh, true));
+    REQUIRE(scene);
+    CHECK(scene->Positions.size() == 5 * 3); // the first corner has two texture coordinates
+    REQUIRE(scene->Uvs.size() == 5 * 2);
+    CHECK(scene->Uvs[5] == 0.25F);
+    CHECK(ExportMesh(*mesh, false).find("vt 1 0.75\n") != std::string::npos);
+    const auto plain = ParseObj("v 0 0 0\nv 1 0 0\nv 1 1 0\nf 1//1 2//1 3//1\n");
+    REQUIRE(plain);
+    CHECK(plain->CornerUvs.empty());
 }

@@ -74,6 +74,10 @@ all zeros but scale 1, alpha 1 and render effects 64. In this order:
 | 0x80000000 | `int8`, meaning unknown (`fieldDC`: always 0 in the demos) |
 | 0x1000 | `uint8` frame to animate from, for this update only |
 
+The second model is the one seen in the hand of a character: an attached weapon has the first person model (`view_*.def`) as
+the model and the one of the world as the second. The tag is the position of a group in the SBM file, and the 12 more bits
+are the number of a triangle of the group; [`SIN_MODELS.md`](SIN_MODELS.md) tells how it places the other model.
+
 ## Sound
 
 `uint8` bits, `int16` sound; 1 volume `uint8` / 63; 2 attenuation `uint8` / 63; 0x10 delay `uint8` / 1000; 8 `uint16` entity * 8 +

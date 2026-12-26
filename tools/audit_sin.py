@@ -273,6 +273,93 @@ def audit(root, items, probe, plugin):
                 add_probe_result(loose[result["name"]], result)
 
 
+REFERENCE_SUFFIXES = {".def", ".scr", ".mnu", ".mn1", ".mn2", ".sed", ".cfg"}
+MAX_TEXT_BYTES = 4 * 1024 * 1024
+REFERENCE = re.compile(
+    r"[^\s\";,()]+?\.(?:wav|def|tga|spr|scr|bsp|sam|sbm|mnu|swl|mus)(?![\w.])", re.I)
+SHOWN_TEXT = re.compile(r"\b(?:string|boxtext)\s+\\?\".*?\\?\"", re.I)  # words of a menu, not files
+PICTURE = re.compile(r"\b(?:picn|spicn)\s+\\?\"?([\w/\\-]+)", re.I)
+# where the game looks for a file named by a definition, a script or a menu
+FOLDERS = {
+    ".wav": ("sound/",), ".def": ("models/",), ".spr": ("", "sprites/"),
+    ".mnu": ("", "menus/", "maps/"), ".tga": ("models/", "textures/", "pics/"),
+    ".scr": ("", "global/", "maps/", "sound/"), ".bsp": ("maps/",),
+    ".mus": ("music/",), ".swl": ("textures/", "pics/"),
+}
+
+
+def game_folder(item):
+    folder = item["path"].split("/", 1)[0].lower()
+    return folder if folder in ("2015", "ctf") else "base"
+
+
+def references(text, suffix, own_folder):
+    """(what the text says, the paths that it can be) for each file that it names"""
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    path = own_folder
+    for line in text.splitlines():
+        line = line.split("//", 1)[0]
+        line = SHOWN_TEXT.sub(" ", line)
+        words = line.split()
+        if len(words) > 1 and words[1].lower() == "append":
+            continue  # the end of a name that the script puts together
+        if suffix == ".def" and len(words) > 1 and words[0].lower() == "path":
+            path = words[1].replace("\\", "/").lower().rstrip("/") + "/"
+            continue
+        for match in REFERENCE.finditer(line):
+            name = match[0].replace("\\", "/").lower().lstrip("/")
+            if name.startswith("."):  # an extension alone
+                continue
+            places = ("", path, own_folder) + FOLDERS.get(PurePosixPath(name).suffix, ())
+            yield name, [folder + name for folder in places]
+        if suffix != ".def":
+            for match in PICTURE.finditer(line):
+                name = match[1].replace("\\", "/").lower()
+                yield name, [f"{folder}{name}{ext}" for folder in ("pics/", "pics/low_res/", "")
+                             for ext in (".tga", ".swl", ".pcx")]
+
+
+def check_references(root, items):
+    """Looks for the files named by the definitions, scripts and menus of the archives"""
+    games = collections.defaultdict(set)
+    for item in items:
+        name = item["member"]
+        if name is None and "/" in item["path"]:
+            name = item["path"].split("/", 1)[1]  # a file beside the archives
+        if name is not None and "!" not in item["path"]:
+            games[game_folder(item)].add(name.replace("\\", "/").lower())
+    texts = collections.defaultdict(list)
+    for item in items:
+        if (item["member"] is not None and item["extension"] in REFERENCE_SUFFIXES
+                and "offset" in item and "!" not in item["path"]):
+            texts[item["path"]].append(item)
+    for archive, members_ in texts.items():
+        known = games[game_folder(members_[0])] | games["base"]
+        skins = {name.rpartition("/")[2] for name in known if name.startswith("models/")}
+        with (root / archive).open("rb") as stream:
+            for item in members_:
+                if item["status"] != "partial" or item["size"] > MAX_TEXT_BYTES:
+                    continue  # a text that the app did not read, or an audit without the app
+                stream.seek(item["offset"])
+                text = stream.read(item["size"]).decode("latin-1")
+                own = item["member"].replace("\\", "/").lower().rpartition("/")
+                found, missing = set(), set()
+                for name, places in references(text, item["extension"], own[0] + own[1]):
+                    # a script gives a skin of the model that it is changing without a folder
+                    there = any(place in known for place in places) or (item["extension"] != ".def" and name in skins)
+                    (found if there else missing).add(name)
+                item["references"] = len(found) + len(missing)
+                if missing:
+                    item.update(status="dependency-missing", dependency_resolution="missing",
+                                missing_references=sorted(missing),
+                                reason=f"Text decoded; {len(missing)} of {item['references']} files that it names are not in the game")
+                else:
+                    item.update(status="complete",
+                                dependency_resolution="resolved" if found else "not-applicable",
+                                reason=f"Text decoded; the {len(found)} files that it names are in the game" if found
+                                else "Text decoded; it names no files")
+
+
 def summarize(items):
     counts = collections.Counter(item["status"] for item in items)
     types = collections.defaultdict(collections.Counter)
@@ -299,6 +386,7 @@ def main():
     items = list(inventory(root))
     if args.probe:
         audit(root, items, args.probe.resolve(), args.plugin.resolve())
+        check_references(root, items)
     with args.output.open("w", encoding="utf-8", newline="\n") as output:
         for item in items:
             output.write(json.dumps(item, ensure_ascii=False) + "\n")

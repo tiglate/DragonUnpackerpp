@@ -156,6 +156,11 @@ imported in Blender.
 - DM2: the six demos are decoded completely (player, entities, events), see
   [`SIN_DM2.md`](SIN_DM2.md); a few fields have no known meaning, and the
   temporary effects are written as a number, a position and raw bytes.
-- SiN model tags and attachments are not exported.
-- DEF, script and menu files are shown as text; their references are not
-  validated. Only the first frame of GIF files is verified.
+- PDF documents, `vssver.scc` and hash databases are not decoded.
+
+## Checked later
+
+- Attachment points are exported as animated nodes and the models have the size of the game: [`SIN_MODELS.md`](SIN_MODELS.md).
+- `tools/audit_sin.py` looks for the files that the definitions, scripts and menus of the archives name. It does
+  not find 106 of the 19,487, in 68 files: 50 are `dialog/*.scr` files, that the scripts of the release still mention.
+- All the frames of the 505 GIF files are decoded (6 are animated; the preview plays them).

@@ -5,6 +5,7 @@
 #include "Core/ObjParser.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
@@ -58,6 +59,8 @@ auto ParseFloat(std::string_view token, float &value) -> bool
 auto ParseObj(std::string_view text, std::size_t maxTriangles) -> std::optional<Mesh>
 {
     Mesh mesh;
+    std::vector<float> uvs;
+    bool textured = false;
     while (!text.empty())
     {
         auto line = NextLine(text);
@@ -79,10 +82,26 @@ auto ParseObj(std::string_view text, std::size_t maxTriangles) -> std::optional<
             }
             mesh.Positions.insert(mesh.Positions.end(), xyz, xyz + 3);
         }
+        else if (line.starts_with("vt ") || line.starts_with("vt\t"))
+        {
+            line.remove_prefix(2);
+            float u = 0, v = 0;
+            if (!ParseFloat(Token(line), u))
+            {
+                return std::nullopt;
+            }
+            const auto second = Token(line); // optional
+            if (!second.empty() && !ParseFloat(second, v))
+            {
+                return std::nullopt;
+            }
+            uvs.insert(uvs.end(), {u, v});
+        }
         else if (line[0] == 'f' && (line[1] == ' ' || line[1] == '\t'))
         {
             line.remove_prefix(1);
             std::vector<std::uint32_t> face;
+            std::vector<std::array<float, 2>> faceUvs;
             const auto vertexCount = static_cast<long>(mesh.Positions.size() / 3);
             for (auto token = Token(line); !token.empty(); token = Token(line))
             {
@@ -102,6 +121,25 @@ auto ParseObj(std::string_view text, std::size_t maxTriangles) -> std::optional<
                     return std::nullopt;
                 }
                 face.push_back(static_cast<std::uint32_t>(index - 1));
+                std::array<float, 2> uv{};
+                if (slash != std::string_view::npos)
+                {
+                    const auto uvCount = static_cast<long>(uvs.size() / 2);
+                    const auto rest = token.substr(slash + 1);
+                    long uvIndex = 0; // stays 0 in "1//2"
+                    std::from_chars(rest.data(), rest.data() + rest.size(), uvIndex);
+                    if (uvIndex < 0)
+                    {
+                        uvIndex = uvCount + uvIndex + 1;
+                    }
+                    if (uvIndex >= 1 && uvIndex <= uvCount)
+                    {
+                        const auto at = static_cast<std::size_t>(uvIndex - 1) * 2;
+                        uv = {uvs[at], uvs[at + 1]};
+                        textured = true;
+                    }
+                }
+                faceUvs.push_back(uv);
             }
             if (face.size() < 3)
             {
@@ -114,12 +152,20 @@ auto ParseObj(std::string_view text, std::size_t maxTriangles) -> std::optional<
                     return std::nullopt;
                 }
                 mesh.Triangles.insert(mesh.Triangles.end(), {face[0], face[i], face[i + 1]});
+                for (const auto corner : {std::size_t{0}, i, i + 1})
+                {
+                    mesh.CornerUvs.insert(mesh.CornerUvs.end(), faceUvs[corner].begin(), faceUvs[corner].end());
+                }
             }
         }
     }
     if (mesh.Positions.empty() || mesh.Triangles.empty())
     {
         return std::nullopt;
+    }
+    if (!textured)
+    {
+        mesh.CornerUvs.clear();
     }
     for (int axis = 0; axis < 3; ++axis)
     {

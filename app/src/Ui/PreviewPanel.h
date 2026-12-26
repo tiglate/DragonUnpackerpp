@@ -9,6 +9,7 @@
 #include <QBuffer>
 #include <QWidget>
 
+#include <memory>
 #include <optional>
 
 class QAudioOutput;
@@ -16,6 +17,7 @@ class QAction;
 class QComboBox;
 class QLabel;
 class QMediaPlayer;
+class QMovie;
 class QPlainTextEdit;
 class QPushButton;
 class QSlider;
@@ -72,6 +74,9 @@ class PreviewPanel : public QWidget
     void DescriptionChanged(const QString &description);
 
   private:
+    /// Plays the pictures of an animated file, if there are several.
+    void StartMovie(const Core::PreviewResult &result);
+    void StopMovie();
     void UpdateFontSample();
     void UnloadFont();
     void ExportModel(bool gltf);
@@ -88,6 +93,9 @@ class PreviewPanel : public QWidget
     QStackedWidget *_pages;
     QWidget *_imagePage; // the zoom buttons and the viewer
     ImageViewer *_image;
+    QByteArray _movieBytes; // an animated picture that is playing
+    std::unique_ptr<QBuffer> _movieBuffer;
+    std::unique_ptr<QMovie> _movie;
     MeshViewer *_mesh;
     ModelViewer *_model;
     RigViewer *_rig;

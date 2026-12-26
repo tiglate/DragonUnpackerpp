@@ -88,6 +88,7 @@ auto ParseSinSbm(std::span<const std::byte> bytes) -> std::optional<SinMesh>
             triangleCount != (end - triangles) / SbmTriangleSize)
             return std::nullopt;
 
+        mesh.Groups.push_back({U32(bytes, header), mesh.Triangles.size(), triangleCount});
         auto offset = header + triangles;
         for (std::size_t i = 0; i < triangleCount; ++i, offset += SbmTriangleSize)
         {

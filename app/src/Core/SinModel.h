@@ -20,11 +20,20 @@ struct SinTriangle
     std::array<std::uint32_t, 3> Uvs;
 };
 
+/// Triangles with the same number in the file. A definition names a group by its number plus one.
+struct SinGroup
+{
+    std::uint32_t Number{0};
+    std::size_t FirstTriangle{0};
+    std::size_t TriangleCount{0};
+};
+
 struct SinMesh
 {
     std::size_t VertexCount{0};
     std::vector<std::array<float, 2>> Uvs;
     std::vector<SinTriangle> Triangles;
+    std::vector<SinGroup> Groups;
 };
 
 struct SinPose

@@ -7,6 +7,7 @@
 #include "TestSupport.h"
 
 #include <bit>
+#include <cmath>
 #include <cstring>
 #include <limits>
 
@@ -137,6 +138,47 @@ TEST_CASE("SiN archive preview pairs entries through the SDEF paths and skin")
         REQUIRE(scene->Parts[0].Texture);
         CHECK(scene->Parts[0].Texture->Rgba[0] == 255);
     }
+}
+
+TEST_CASE("SiN definitions give the size of a model and the places of other models")
+{
+    SinFixture archive;
+    const auto add = [&](const char *name, const std::string &text) {
+        const auto *first = reinterpret_cast<const std::byte *>(text.data());
+        archive.Entries.emplace_back(name, std::vector<std::byte>(first, first + text.size()));
+    };
+    // the triangle of the fixture is group 0; there is no group 8
+    add("models/a.def", "SDEF\npath models/a\nscale 2\norigin 1 0 0\nmesh.sbm\nidle a.sam\nid 1 group arm bone Gun 0 0 90 flesh\nid 9 group x bone hat\n!init:\n");
+    archive.Entries.emplace_back("models/a/mesh.sbm", TriangleSbm());
+    std::vector<std::byte> motion(184);
+    std::memcpy(motion.data(), "SAM ", 4);
+    U32(motion, 4, 1);
+    U32(motion, 112, 3);
+    U32(motion, 116, 1);
+    U32(motion, 120, 128);
+    U32(motion, 124, 184);
+    U32(motion, 128 + 40, 44);
+    F32(motion, 128 + 16, 1);
+    F32(motion, 128 + 20, 1);
+    F32(motion, 128 + 24, 1);
+    motion[176] = std::byte{3}; // the second corner: (3, 0, 0)
+    motion[182] = std::byte{3}; // the third: (0, 0, 3)
+    archive.Entries.emplace_back("models/a/a.sam", std::move(motion));
+
+    const auto scene = SinArchiveModels(archive).Load(1, 1024);
+    REQUIRE(scene);
+    CHECK(scene->Positions == std::vector<float>{2, 0, 0, 8, 0, 0, 2, 6, 0});
+    REQUIRE(scene->Attachments.size() == 1);
+    const auto &gun = scene->Attachments[0];
+    CHECK(gun.Name == "gun");
+    CHECK(gun.Translations.at(0)[0] == doctest::Approx(4));
+    CHECK(gun.Translations.at(0)[1] == doctest::Approx(2));
+    // The normal of the triangle is -y in SiN, +z in the scene: x of an attached model goes there and y (up) stays up.
+    const auto &q = gun.Rotations.at(0);
+    CHECK(q[0] == doctest::Approx(0));
+    CHECK(std::abs(q[1]) == doctest::Approx(std::sqrt(0.5)));
+    CHECK(q[1] * q[3] == doctest::Approx(-0.5));
+    CHECK(q[2] == doctest::Approx(0));
 }
 
 TEST_CASE("SiN SAM decodes frame-relative packed positions with gaps and repeated times")

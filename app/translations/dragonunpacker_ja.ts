@@ -1496,179 +1496,184 @@ Driver: %1, %2 formats
 <context>
     <name>Dup::Ui::PreviewPanel</name>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="126" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="241" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="127" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="242" />
         <source>Play</source>
         <translation>再生</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="146" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="147" />
         <source>Resource report as JSON…</source>
         <translation>リソースのレポートを JSON に…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="147" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="148" />
         <source>Map entities as ENT…</source>
         <translation>マップのエンティティを ENT に…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="157" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="158" />
         <source>Preview</source>
         <translation>プレビュー</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="157" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="569" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="158" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="598" />
         <source>Details</source>
         <translation>詳細</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="213" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="214" />
         <source>Zoom out (Ctrl+wheel down, -)</source>
         <translation>縮小（Ctrl+ホイール下、-）</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="214" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="215" />
         <source>Zoom in (Ctrl+wheel up, +)</source>
         <translation>拡大（Ctrl+ホイール上、+）</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="215" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="216" />
         <source>Actual size (0)</source>
         <translation>実際のサイズ（0）</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="216" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="217" />
         <source>Fit</source>
         <translation>合わせる</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="216" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="217" />
         <source>Fit to the panel (F)</source>
         <translation>パネルに合わせる（F）</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="241" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="242" />
         <source>Pause</source>
         <translation>一時停止</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="249" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="250" />
         <source>%1 / %2</source>
         <translation>%1 / %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="253" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="254" />
         <source>Cannot play this sound: %1</source>
         <translation>このサウンドを再生できません：%1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="255" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="256" />
         <source>Select an entry to preview it</source>
         <translation>プレビューするエントリを選択してください</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="434" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="304" />
+        <source>, %1 frames</source>
+        <translation>、%1 フレーム</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="460" />
         <source>Sound (%1, %2)</source>
         <translation>サウンド（%1、%2）</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="454" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="464" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="481" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="491" />
         <source>Image %1 x %2</source>
         <translation>画像 %1 × %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="468" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="497" />
         <source>Cannot decode the image</source>
         <translation>画像をデコードできません</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="523" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="552" />
         <source>Text</source>
         <translation>テキスト</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="538" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="567" />
         <source>Hex dump</source>
         <translation>16 進ダンプ</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="542" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="571" />
         <source>Sound</source>
         <translation>サウンド</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="549" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="578" />
         <source>Cannot preview: %1</source>
         <translation>プレビューできません：%1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="552" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="581" />
         <source>No preview</source>
         <translation>プレビューなし</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="552" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="581" />
         <source>No preview (%1)</source>
         <translation>プレビューなし（%1）</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="596" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="625" />
         <source>Model as OBJ…</source>
         <translation>モデルを OBJ に…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="597" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="626" />
         <source>Model as glTF…</source>
         <translation>モデルを glTF に…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="169" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="170" />
         <source>Font family</source>
         <translation>フォントファミリー</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="171" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="172" />
         <source>Size</source>
         <translation>サイズ</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="175" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="176" />
         <source>Sample text</source>
         <translation>サンプルテキスト</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="480" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="509" />
         <source>Cannot decode the font</source>
         <translation>フォントをデコードできません</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="140" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="400" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="411" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="141" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="426" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="437" />
         <source>Export</source>
         <translation>エクスポート</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="143" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="596" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="144" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="625" />
         <source>Current pose as OBJ…</source>
         <translation>現在のポーズを OBJ に…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="144" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="597" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="145" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="626" />
         <source>Animation as glTF…</source>
         <translation>アニメーションを glTF に…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="411" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="437" />
         <source>Cannot write %1</source>
         <translation>%1 に書き込めません</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="145" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="146" />
         <source>Demo report as JSON…</source>
         <translation>デモのレポートを JSON に…</translation>
     </message>

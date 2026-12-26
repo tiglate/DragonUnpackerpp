@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <filesystem>
 #include <limits>
@@ -178,10 +179,84 @@ auto ReadEntry(const Dudi7::IArchive &archive, std::int64_t index, std::size_t l
     }
 }
 
-auto MakeScene(const SinMesh &mesh, const SinAnimation &animation, const std::string &name,
-               std::shared_ptr<const DecodedImage> picture) -> std::optional<RigScene>
+using Vector = std::array<double, 3>;
+
+auto Cross(const Vector &a, const Vector &b) -> Vector
+{
+    return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+}
+
+auto Normalized(const Vector &v) -> Vector
+{
+    const auto length = std::hypot(v[0], v[1], v[2]);
+    return length > 0 ? Vector{v[0] / length, v[1] / length, v[2] / length} : v;
+}
+
+/// The forward, left and up directions of angles in radians: pitch (down), yaw and roll
+auto Axes(const Vector &angles) -> std::array<Vector, 3>
+{
+    const double sp = std::sin(angles[0]), cp = std::cos(angles[0]), sy = std::sin(angles[1]), cy = std::cos(angles[1]);
+    const double sr = std::sin(angles[2]), cr = std::cos(angles[2]);
+    return {{{cp * cy, cp * sy, -sp}, {sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, sr * cp}, {cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp}}};
+}
+
+/// The directions of an attached model, for the corners of the triangle of the bone. The axes of the triangle are a mirror
+/// image; the game gets a rotation out of them through angles, which keeps the height of the left and up directions.
+auto BoneAxes(const std::array<Vector, 3> &corners, const Vector &degrees) -> std::array<Vector, 3>
+{
+    const auto edge = [&](std::size_t to) {
+        return Normalized({corners[to][0] - corners[0][0], corners[to][1] - corners[0][1], corners[to][2] - corners[0][2]});
+    };
+    const auto first = edge(1);
+    const auto normal = Normalized(Cross(first, edge(2)));
+    const std::array<Vector, 3> base{{normal, Cross(first, normal), {-first[0], -first[1], -first[2]}}};
+    constexpr double Radian = 3.14159265358979323846 / 180;
+    const auto turned = Axes({degrees[0] * Radian, degrees[1] * Radian, degrees[2] * Radian});
+    std::array<Vector, 3> mirrored{};
+    for (std::size_t row = 0; row < 3; ++row)
+        for (std::size_t column = 0; column < 3; ++column)
+            for (std::size_t k = 0; k < 3; ++k)
+                mirrored[row][column] += turned[row][k] * base[k][column];
+    const auto &forward = mirrored[0];
+    return Axes({-std::asin(std::clamp(forward[2], -1.0, 1.0)), std::atan2(forward[1], forward[0]), std::atan2(mirrored[1][2], mirrored[2][2])});
+}
+
+/// The rotation from the axes of a model to the ones given, both in the Y-up space of the scene
+auto SceneRotation(const std::array<Vector, 3> &axes) -> std::array<float, 4>
+{
+    // the columns are where forward (x), up (y) and right (z) go; SiN (x, y, z) is (x, z, -y) in the scene
+    const auto &[f, l, u] = axes;
+    const double m00 = f[0], m10 = f[2], m20 = -f[1], m01 = u[0], m11 = u[2], m21 = -u[1], m02 = -l[0], m12 = -l[2], m22 = l[1];
+    std::array<double, 4> q{};
+    if (m00 + m11 + m22 > 0)
+        q = {m21 - m12, m02 - m20, m10 - m01, 1 + m00 + m11 + m22};
+    else if (m00 >= m11 && m00 >= m22)
+        q = {1 + m00 - m11 - m22, m01 + m10, m02 + m20, m21 - m12};
+    else if (m11 >= m22)
+        q = {m01 + m10, 1 - m00 + m11 - m22, m12 + m21, m02 - m20};
+    else
+        q = {m02 + m20, m12 + m21, 1 - m00 - m11 + m22, m10 - m01};
+    const auto length = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+    return {static_cast<float>(q[0] / length), static_cast<float>(q[1] / length), static_cast<float>(q[2] / length), static_cast<float>(q[3] / length)};
+}
+} // namespace
+
+auto IsSinModelEntry(std::string_view name) -> bool
+{
+    const auto path = ArchivePath(name);
+    return path.ends_with(".sbm") || path.ends_with(".sam");
+}
+
+auto SinArchiveModels::MakeScene(const SinMesh &mesh, const SinAnimation &animation, const std::string &name,
+                                 std::shared_ptr<const DecodedImage> picture, const Definition &definition) -> std::optional<RigScene>
 {
     RigScene scene;
+    const auto place = [&](const std::array<float, 3> &p) { // the size and position that the model has in the game
+        Vector out;
+        for (std::size_t axis = 0; axis < 3; ++axis)
+            out[axis] = (p[axis] + definition.Origin[axis]) * definition.Scale;
+        return out;
+    };
     std::vector<std::uint32_t> pointIndices;
     std::unordered_map<std::uint64_t, std::uint32_t> corners;
     for (const auto &triangle : mesh.Triangles)
@@ -222,9 +297,9 @@ auto MakeScene(const SinMesh &mesh, const SinAnimation &animation, const std::st
         pose.Positions.reserve(coords);
         for (const auto point : pointIndices)
         {
-            const auto &p = frame.Positions[point];
+            const auto p = place(frame.Positions[point]);
             // SiN is Z-up. Rotate to the right-handed Y-up axes used by glTF and the Viewer.
-            const float position[] = {p[0], p[2], -p[1]};
+            const float position[] = {static_cast<float>(p[0]), static_cast<float>(p[2]), static_cast<float>(-p[1])};
             for (std::size_t axis = 0; axis < 3; ++axis)
             {
                 pose.Positions.push_back(position[axis]);
@@ -245,14 +320,37 @@ auto MakeScene(const SinMesh &mesh, const SinAnimation &animation, const std::st
     }
     scene.Radius = std::max(0.001, std::sqrt(radiusSquared));
     scene.Static = scene.VertexFrames.size() == 1;
+    for (const auto &bone : definition.Bones)
+    {
+        const auto group = std::ranges::find(mesh.Groups, bone.Group, &SinGroup::Number);
+        if (group == mesh.Groups.end() || group->TriangleCount == 0)
+            continue;
+        const auto &vertices = mesh.Triangles[group->FirstTriangle].Vertices;
+        RigAttachment attachment{bone.Name, {}, {}};
+        for (const auto &frame : animation.Frames)
+        {
+            std::array<Vector, 3> corners;
+            Vector center{};
+            for (std::size_t i = 0; i < 3; ++i)
+            {
+                corners[i] = place(frame.Positions[vertices[i]]);
+                for (std::size_t axis = 0; axis < 3; ++axis)
+                    center[axis] += corners[i][axis] / 3;
+            }
+            auto rotation = SceneRotation(BoneAxes(corners, bone.Angles));
+            if (!attachment.Rotations.empty())
+            {
+                const auto &last = attachment.Rotations.back();
+                if (last[0] * rotation[0] + last[1] * rotation[1] + last[2] * rotation[2] + last[3] * rotation[3] < 0)
+                    for (auto &v : rotation) // the same rotation, by the short way
+                        v = -v;
+            }
+            attachment.Rotations.push_back(rotation);
+            attachment.Translations.push_back({static_cast<float>(center[0]), static_cast<float>(center[2]), static_cast<float>(-center[1])});
+        }
+        scene.Attachments.push_back(std::move(attachment));
+    }
     return scene;
-}
-} // namespace
-
-auto IsSinModelEntry(std::string_view name) -> bool
-{
-    const auto path = ArchivePath(name);
-    return path.ends_with(".sbm") || path.ends_with(".sam");
 }
 
 SinArchiveModels::SinArchiveModels(const Dudi7::IArchive &archive, const ArchiveSource *source) : _archive(archive)
@@ -322,6 +420,33 @@ SinArchiveModels::SinArchiveModels(const Dudi7::IArchive &archive, const Archive
                     folder += '/';
                 continue;
             }
+            const auto number = [&](std::size_t index) -> std::optional<double> {
+                double value = 0;
+                if (index >= fields.size())
+                    return std::nullopt;
+                const auto field = fields[index];
+                const auto [end, error] = std::from_chars(field.data(), field.data() + field.size(), value);
+                if (error != std::errc{} || end != field.data() + field.size() || !(std::abs(value) < 1e6))
+                    return std::nullopt;
+                return value;
+            };
+            if (command == "scale" && number(1).value_or(0) > 0)
+                definition.Scale = *number(1);
+            else if (command == "origin" && number(1) && number(2) && number(3))
+                definition.Origin = {*number(1), *number(2), *number(3)};
+            else if (command == "id" && number(1).value_or(0) >= 1)
+            {
+                // id NUMBER group NAME ... bone NAME PITCH YAW ROLL ...
+                for (std::size_t i = 2; i + 1 < fields.size(); ++i)
+                    if (ArchivePath(fields[i]) == "bone" && definition.Bones.size() < 64)
+                    {
+                        Bone bone{ArchivePath(fields[i + 1]), static_cast<std::uint32_t>(*number(1)) - 1, {}};
+                        for (std::size_t angle = 0; angle < 3 && number(i + 2 + angle); ++angle)
+                            bone.Angles[angle] = *number(i + 2 + angle);
+                        definition.Bones.push_back(std::move(bone));
+                        break;
+                    }
+            }
             for (const auto field : fields)
             {
                 const auto filename = ArchivePath(field);
@@ -362,13 +487,17 @@ auto SinArchiveModels::Load(std::int64_t index, std::size_t byteLimit) const -> 
         const auto &entry = _entries.at(path);
         return ReadEntry(*entry.Archive, entry.Index, byteLimit);
     };
-    const auto skinFor = [&](const std::string &path) -> std::string {
+    static const Definition none;
+    const auto definitionFor = [&](const std::string &path) -> const Definition & {
         for (const auto &definition : _definitions)
             if (!definition.Skin.empty() && std::ranges::find(definition.Meshes, path) != definition.Meshes.end())
-                return definition.Skin;
-        return {};
+                return definition;
+        for (const auto &definition : _definitions) // without a picture, but with the size and the bones
+            if (std::ranges::find(definition.Meshes, path) != definition.Meshes.end())
+                return definition;
+        return none;
     };
-    const auto tryPair = [&](const std::string &meshPath, const Clip &clip, const std::string &skin) -> std::optional<RigScene> {
+    const auto tryPair = [&](const std::string &meshPath, const Clip &clip, const Definition &definition) -> std::optional<RigScene> {
         const auto mesh = selectedMesh ? std::optional<SinMesh>{} :
                                         ParseSinSbm(read(meshPath));
         const auto animation = selectedAnimation ? std::optional<SinAnimation>{} :
@@ -378,14 +507,14 @@ auto SinArchiveModels::Load(std::int64_t index, std::size_t byteLimit) const -> 
         if (geometry == nullptr || poses == nullptr || poses->Frames.empty() ||
             poses->Frames.front().Positions.size() != geometry->VertexCount)
             return std::nullopt;
-        const std::string texture = skin.empty() ? meshPath.substr(0, meshPath.size() - 4) + ".tga" : skin;
+        const std::string texture = definition.Skin.empty() ? meshPath.substr(0, meshPath.size() - 4) + ".tga" : definition.Skin;
         std::shared_ptr<const DecodedImage> picture;
         if (_entries.contains(texture))
         {
             if (auto image = DecodeTga(read(texture)))
                 picture = std::make_shared<DecodedImage>(std::move(*image));
         }
-        return MakeScene(*geometry, *poses, clip.Name, std::move(picture));
+        return MakeScene(*geometry, *poses, clip.Name, std::move(picture), definition);
     };
 
     for (const auto &definition : _definitions)
@@ -395,7 +524,7 @@ auto SinArchiveModels::Load(std::int64_t index, std::size_t byteLimit) const -> 
             for (const auto &clip : definition.Clips)
                 if (clip.Path == selected)
                     for (const auto &mesh : definition.Meshes)
-                        if (auto scene = tryPair(mesh, clip, definition.Skin))
+                        if (auto scene = tryPair(mesh, clip, definition))
                             return scene;
         }
         else if (std::ranges::find(definition.Meshes, selected) != definition.Meshes.end())
@@ -403,7 +532,7 @@ auto SinArchiveModels::Load(std::int64_t index, std::size_t byteLimit) const -> 
             for (const bool idle : {true, false})
                 for (const auto &clip : definition.Clips)
                     if (clip.Name.starts_with("idle") == idle)
-                        if (auto scene = tryPair(selected, clip, definition.Skin))
+                        if (auto scene = tryPair(selected, clip, definition))
                             return scene;
         }
     }
@@ -415,7 +544,7 @@ auto SinArchiveModels::Load(std::int64_t index, std::size_t byteLimit) const -> 
     if (_entries.contains(companion))
     {
         const auto &mesh = isAnimation ? companion : selected;
-        if (auto scene = tryPair(mesh, {isAnimation ? selected : companion, std::string(selectedStem)}, skinFor(mesh)))
+        if (auto scene = tryPair(mesh, {isAnimation ? selected : companion, std::string(selectedStem)}, definitionFor(mesh)))
             return scene;
     }
 
@@ -445,7 +574,7 @@ auto SinArchiveModels::Load(std::int64_t index, std::size_t byteLimit) const -> 
     if (isAnimation)
     {
         const auto tryMesh = [&](const Candidate &mesh) {
-            return tryPair(mesh.Path, {selected, std::string(selectedStem)}, skinFor(mesh.Path));
+            return tryPair(mesh.Path, {selected, std::string(selectedStem)}, definitionFor(mesh.Path));
         };
         // Canonical named base meshes are preferable to old backups and
         // temporary variants when no DEF names this clip.
@@ -493,7 +622,7 @@ auto SinArchiveModels::Load(std::int64_t index, std::size_t byteLimit) const -> 
             for (const bool idle : {true, false})
                 for (const auto &clip : definition.Clips)
                     if (clip.Name.starts_with("idle") == idle)
-                        if (auto scene = tryPair(selected, clip, definition.Skin))
+                        if (auto scene = tryPair(selected, clip, definition))
                             return scene;
         }
     }
@@ -509,7 +638,7 @@ auto SinArchiveModels::Load(std::int64_t index, std::size_t byteLimit) const -> 
             continue;
         const auto animationStem = Stem(path);
         if (animationStem.starts_with(name + "_idle"))
-            if (auto scene = tryPair(selected, {path, std::string(animationStem)}, skinFor(selected)))
+            if (auto scene = tryPair(selected, {path, std::string(animationStem)}, definitionFor(selected)))
                 return scene;
     }
     if (sameTopology && meshes.front().Triangles == topology)
@@ -519,7 +648,7 @@ auto SinArchiveModels::Load(std::int64_t index, std::size_t byteLimit) const -> 
                 const auto animationStem = Stem(path);
                 if (Folder(path) == folder && path.ends_with(".sam") &&
                     (animationStem.find("idle") != std::string_view::npos) == idle)
-                    if (auto scene = tryPair(selected, {path, std::string(animationStem)}, skinFor(selected)))
+                    if (auto scene = tryPair(selected, {path, std::string(animationStem)}, definitionFor(selected)))
                         return scene;
             }
     return std::nullopt;

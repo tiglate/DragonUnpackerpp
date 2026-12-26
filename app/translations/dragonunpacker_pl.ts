@@ -1496,179 +1496,184 @@ Sterownik: %1, formatów: %2
 <context>
     <name>Dup::Ui::PreviewPanel</name>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="126" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="241" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="127" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="242" />
         <source>Play</source>
         <translation>Odtwórz</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="146" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="147" />
         <source>Resource report as JSON…</source>
         <translation>Raport zasobu jako JSON…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="147" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="148" />
         <source>Map entities as ENT…</source>
         <translation>Encje mapy jako ENT…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="157" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="158" />
         <source>Preview</source>
         <translation>Podgląd</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="157" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="569" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="158" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="598" />
         <source>Details</source>
         <translation>Szczegóły</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="213" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="214" />
         <source>Zoom out (Ctrl+wheel down, -)</source>
         <translation>Pomniejsz (Ctrl+kółko w dół, -)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="214" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="215" />
         <source>Zoom in (Ctrl+wheel up, +)</source>
         <translation>Powiększ (Ctrl+kółko w górę, +)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="215" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="216" />
         <source>Actual size (0)</source>
         <translation>Rzeczywisty rozmiar (0)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="216" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="217" />
         <source>Fit</source>
         <translation>Dopasuj</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="216" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="217" />
         <source>Fit to the panel (F)</source>
         <translation>Dopasuj do panelu (F)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="241" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="242" />
         <source>Pause</source>
         <translation>Pauza</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="249" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="250" />
         <source>%1 / %2</source>
         <translation>%1 / %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="253" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="254" />
         <source>Cannot play this sound: %1</source>
         <translation>Nie można odtworzyć tego dźwięku: %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="255" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="256" />
         <source>Select an entry to preview it</source>
         <translation>Wybierz pozycję, aby ją podejrzeć</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="434" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="304" />
+        <source>, %1 frames</source>
+        <translation>, klatki: %1</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="460" />
         <source>Sound (%1, %2)</source>
         <translation>Dźwięk (%1, %2)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="454" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="464" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="481" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="491" />
         <source>Image %1 x %2</source>
         <translation>Obraz %1 x %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="468" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="497" />
         <source>Cannot decode the image</source>
         <translation>Nie można zdekodować obrazu</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="523" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="552" />
         <source>Text</source>
         <translation>Tekst</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="538" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="567" />
         <source>Hex dump</source>
         <translation>Zrzut szesnastkowy</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="542" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="571" />
         <source>Sound</source>
         <translation>Dźwięk</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="549" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="578" />
         <source>Cannot preview: %1</source>
         <translation>Nie można wyświetlić podglądu: %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="552" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="581" />
         <source>No preview</source>
         <translation>Brak podglądu</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="552" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="581" />
         <source>No preview (%1)</source>
         <translation>Brak podglądu (%1)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="596" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="625" />
         <source>Model as OBJ…</source>
         <translation>Model jako OBJ…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="597" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="626" />
         <source>Model as glTF…</source>
         <translation>Model jako glTF…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="169" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="170" />
         <source>Font family</source>
         <translation>Rodzina czcionek</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="171" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="172" />
         <source>Size</source>
         <translation>Rozmiar</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="175" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="176" />
         <source>Sample text</source>
         <translation>Przykładowy tekst</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="480" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="509" />
         <source>Cannot decode the font</source>
         <translation>Nie można zdekodować czcionki</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="140" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="400" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="411" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="141" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="426" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="437" />
         <source>Export</source>
         <translation>Eksportuj</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="143" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="596" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="144" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="625" />
         <source>Current pose as OBJ…</source>
         <translation>Bieżąca poza jako OBJ…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="144" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="597" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="145" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="626" />
         <source>Animation as glTF…</source>
         <translation>Animacja jako glTF…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="411" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="437" />
         <source>Cannot write %1</source>
         <translation>Nie można zapisać %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="145" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="146" />
         <source>Demo report as JSON…</source>
         <translation>Raport dema jako JSON…</translation>
     </message>

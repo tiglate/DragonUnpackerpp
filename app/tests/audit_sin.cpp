@@ -7,8 +7,10 @@
 #include "Core/ArchiveSource.h"
 #include "Core/PreviewWorker.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -64,8 +66,28 @@ auto Describe(const PreviewResult &result) -> QJsonObject
             outputs.append("rgba");
             extent["width"] = image.width();
             extent["height"] = image.height();
-            status = extension == "gif" ? "partial" : "complete";
-            reason = extension == "gif" ? "First GIF image decoded; other frames and metadata not checked" : "Qt image pixels decoded";
+            status = "complete";
+            reason = "Qt image pixels decoded";
+            if (extension == "gif")
+            {
+                // every picture up to the end of the file, against the count that the reader finds in the blocks
+                QBuffer buffer;
+                buffer.setData(reinterpret_cast<const char *>(result.Bytes.data()), static_cast<qsizetype>(result.Bytes.size()));
+                buffer.open(QIODevice::ReadOnly);
+                QImageReader reader(&buffer, "gif");
+                const int expected = reader.imageCount();
+                int frames = 0;
+                while (frames < expected && !reader.read().isNull())
+                    ++frames;
+                extent["frames"] = frames;
+                if (frames == expected && frames > 0)
+                    reason = "All the GIF frames decoded";
+                else
+                {
+                    status = "partial";
+                    reason = String("GIF frames decoded: " + std::to_string(frames) + " of " + std::to_string(expected));
+                }
+            }
         }
         else
         {

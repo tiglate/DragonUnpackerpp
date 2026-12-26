@@ -37,6 +37,14 @@ struct RigVertexFrame
     std::vector<float> Positions; // x, y, z per vertex in scene space
 };
 
+/// A named place of a vertex-animated model where the game puts another one (a weapon in a hand)
+struct RigAttachment
+{
+    std::string Name;
+    std::vector<std::array<float, 3>> Translations; // for each of RigScene::VertexFrames, in scene space
+    std::vector<std::array<float, 4>> Rotations;    // x y z w
+};
+
 /// The triangles of one material (one glTF primitive) and its picture.
 struct RigPart
 {
@@ -73,6 +81,7 @@ struct RigScene
     std::vector<RigVertexFrame> VertexFrames;
     double VertexDuration{0};
     std::string VertexAnimationName;
+    std::vector<RigAttachment> Attachments;
 };
 
 /// The joint transform of a pose: p_world = R p + O (R row major).

@@ -27,6 +27,7 @@
 #include <QMediaPlayer>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMovie>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRawFont>
@@ -258,6 +259,7 @@ PreviewPanel::PreviewPanel(QWidget *parent)
 PreviewPanel::~PreviewPanel()
 {
     StopMedia();
+    StopMovie();
     UnloadFont();
 }
 
@@ -278,6 +280,29 @@ void PreviewPanel::UpdateFontSample()
         if (_pages->currentWidget() == _fontPage)
             emit DescriptionChanged(_description);
     }
+}
+
+void PreviewPanel::StopMovie()
+{
+    _movie.reset();
+    _movieBuffer.reset();
+    _movieBytes.clear();
+}
+
+void PreviewPanel::StartMovie(const Core::PreviewResult &result)
+{
+    _movieBytes = QByteArray(reinterpret_cast<const char *>(result.Bytes.data()), static_cast<qsizetype>(result.Bytes.size()));
+    _movieBuffer = std::make_unique<QBuffer>(&_movieBytes);
+    _movieBuffer->open(QIODevice::ReadOnly);
+    _movie = std::make_unique<QMovie>(_movieBuffer.get(), QByteArray::fromStdString(result.Extension));
+    if (_movie->frameCount() < 2)
+    {
+        StopMovie();
+        return;
+    }
+    connect(_movie.get(), &QMovie::frameChanged, this, [this](int) { _image->ShowFrame(_movie->currentImage()); });
+    _description += tr(", %1 frames").arg(_movie->frameCount());
+    _movie->start();
 }
 
 void PreviewPanel::UnloadFont()
@@ -311,6 +336,7 @@ void PreviewPanel::StopMedia()
 void PreviewPanel::ShowMessage(const QString &text)
 {
     StopMedia();
+    StopMovie();
     UnloadFont();
     ClearModelExport();
     _demoReport.clear();
@@ -437,6 +463,7 @@ void PreviewPanel::ShowMedia(const Core::PreviewResult &result)
 
 void PreviewPanel::ShowResult(const Core::PreviewResult &result)
 {
+    StopMovie();
     UnloadFont();
     ClearModelExport();
     _demoReport.clear();
@@ -462,6 +489,8 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
             _image->ShowImage(image);
             _pages->setCurrentWidget(_imagePage);
             _description = tr("Image %1 x %2").arg(image.width()).arg(image.height());
+            if (result.Extension == "gif" || result.Extension == "webp")
+                StartMovie(result);
         }
         else
         {
