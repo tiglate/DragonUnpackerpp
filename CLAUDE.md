@@ -11,7 +11,7 @@ Dragon UnPACKer++ is a game-resource explorer/extractor (MPL 2.0): a C++20/Qt 6 
 - The original **v5** (Delphi 7, Windows only) sources were removed from the tree once everything that made sense was ported: they are in the git history, tag `legacy-v5` (`git show legacy-v5:legacy/v5/plugins/drivers/default/drv_default.dpr`; the format code of the C++ driver says which v5 unit it comes from).
 - `docs/` — `MIGRATION.md` (status and pending items: keep it updated), `docs/UI_REDESIGN.md` (design and phase results of the Qt interface), `manual/` (LaTeX manual).
 
-`README.md` is the user-facing description; this file is for working on the code.
+`README.md` is for the users of the program (download, screenshots, tables of games: keep it free of code details, and update the tables and their counts when a game is added); `docs/DEVELOPMENT.md` is the guide for developers and says how to make a release; this file is for working on the code.
 
 ## Building
 

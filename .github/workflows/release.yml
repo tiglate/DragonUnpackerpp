@@ -1,0 +1,59 @@
+name: Release
+
+# A tag like v6.0.0 builds and tests everything (ci.yml) and publishes the release with the packages.
+# See "Making a release" in docs/DEVELOPMENT.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is the version of the project
+        run: |
+          version=$(sed -n 's/^ *VERSION \([0-9][0-9.]*\).*/\1/p' app/CMakeLists.txt | head -1)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::the tag is $GITHUB_REF_NAME and the version of app/CMakeLists.txt is $version"
+            exit 1
+          fi
+
+  build:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          cd packages
+          for kind in deb AppImage msi; do
+            files=(*."$kind")
+            if [ "${#files[@]}" -ne 1 ]; then
+              echo "::error::expected one .$kind, found ${#files[@]}"
+              exit 1
+            fi
+          done
+          sha256sum *.deb *.AppImage *.msi | tee SHA256SUMS
+          notes=(--generate-notes)
+          if [ -f "../docs/releases/$GITHUB_REF_NAME.md" ]; then
+            notes=(--notes-file "../docs/releases/$GITHUB_REF_NAME.md")
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Dragon UnPACKer++ ${GITHUB_REF_NAME#v}" "${notes[@]}" \
+            *.deb *.AppImage *.msi SHA256SUMS
