@@ -5,175 +5,296 @@
 <h1 align="center">Dragon UnPACKer++</h1>
 
 <p align="center">
-  A fast, cross-platform explorer and extractor for the resource files of games.<br>
-  Open an archive, browse it like a folder, preview what is inside and extract it.
+  <b>Look inside your games.</b><br>
+  Open game files, see the pictures, 3D models and levels, listen to the sounds, and save what you like.
 </p>
 
 <p align="center">
-  <img src="docs/images/screenshot-dark.png" alt="Dragon UnPACKer++ showing the sounds of Quake's pak0.pak" width="900">
+  <a href="https://github.com/tiglate/DragonUnpackerpp/releases/latest"><img src="https://img.shields.io/github/v/release/tiglate/DragonUnpackerpp?label=download&style=for-the-badge&color=2f7fd6" alt="Download the latest version"></a>
+  <a href="#-supported-games"><img src="https://img.shields.io/badge/games-170%2B-8a4fd6?style=for-the-badge" alt="More than 170 games"></a>
+  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux-free-2f9e60?style=for-the-badge" alt="Free, for Windows and Linux">
 </p>
 
-Dragon UnPACKer++ continues **Dragon UnPACKer**, created by Alexandre "Elbereth" Devilliers ([official website](https://www.elberethzone.net/dragon-unpacker.html)). It is a port to C++20 with a Qt 6 interface for Linux and Windows, with a driver that understands 140 container formats, and with features that version 5 did not have.
+<p align="center">
+  <img src="docs/images/screenshot02.png" alt="A level of Requiem: Avenging Angel in the 3D viewer" width="900">
+</p>
 
-## Credits
+## 🎮 174 games, and many more
 
-- **Alexandre "Elbereth" Devilliers**: original author of Dragon UnPACKer (versions 1 to 5, Delphi): the program, its plugin system, the formats and the HyperRipper that this project is built on. All of the original ideas and many of the format layouts are his work.
-- **Tiglate Pileser III**: the port to C++20 and Qt 6, the new driver, and the new features (Unity, FMOD, XNA and Unreal readers, previews, file type identification, list templates, converters, translations...).
-- **Crack dot Com**, the authors of Abuse (public domain source) and **Abuso**, its modern iteration (MIT), from whose sources the SPE and DPA readers were written.
+The lists below have **174 games**. Dragon UnPACKer++ reads **156 file formats**, and also opens games made with **Unity, Unreal, Godot, GameMaker and XNA**, and **NES, Super Nintendo and Mega Drive ROMs**.
+
+**[See the list of games](#-supported-games)** · **[Download](#-download)**
+
+## 📥 Download
+
+Get the file for your system from the **[latest release](https://github.com/tiglate/DragonUnpackerpp/releases/latest)**:
+
+| Your system | File to download | How to install |
+|---|---|---|
+| **Windows** 10 or 11 (64 bits) | the one that ends in `.msi` | Double click it and follow the steps |
+| **Ubuntu 24.04**, Linux Mint 22, Zorin OS 18 | the one that ends in `.deb` | `sudo apt install ./dragonunpacker_*.deb` |
+| **Other Linux** (Fedora 40, Debian 13 or newer...) | the one that ends in `.AppImage` | Allow it to run as a program (file properties, or `chmod +x`), then double click it |
+
+> [!NOTE]
+> The Windows installer is not signed, so Windows may show a "Windows protected your PC" message. Choose **More info**, then **Run anyway**.
+
+## 🚀 How to use it
+
+1. **Open a game file** with *File > Open*, or open the whole folder of the game and pick the files from the tree. You can also drop them on the window.
+2. **Click on anything** in the list to see it or hear it.
+3. **Extract** what you selected, or everything. Your game files are never changed.
+
+## ✨ What you can do
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/screenshot03.png" alt="Thumbnails of the textures of Requiem: Avenging Angel"><br><b>Browse with thumbnails.</b> Find a texture among thousands at a glance, and zoom in.</td>
+    <td width="50%"><img src="docs/images/screenshot04.png" alt="The Pyro ship of Descent 3 in the 3D viewer"><br><b>See 3D models with their textures.</b> Turn them, zoom, and export them. Here, a ship of Descent 3.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/screenshot01.png" alt="The wireframe of a level of Requiem: Avenging Angel"><br><b>Explore whole levels,</b> textured or as a wireframe.</td>
+    <td><img src="docs/images/screenshot-light.png" alt="The sounds of Quake in the light theme"><br><b>Listen to sounds</b> before you save them. Dark and light themes.</td>
+  </tr>
+</table>
+
+- 🖼️ **Pictures, sounds, 3D models, texts and fonts** are shown without extracting them first.
+- 💾 **Saves in formats you can use:** pictures as PNG, and many models as glTF or OBJ, ready for Blender.
+- 🔎 **Search and filter** by name or type, in files with hundreds of thousands of items.
+- 🧲 **HyperRipper** looks for pictures, sounds and videos inside files that no one knows how to open.
+- 🌍 **12 languages:** English, Portuguese, Spanish, Italian, French, German, Polish, Russian, Chinese, Japanese, Arabic and Hebrew.
+- 🆓 **Free and open source,** with no ads.
+
+## 🎲 Supported games
+
+**174 games** in the lists below. Click on a category to open it.
+
+✅ means that we checked it with files of the real game (44 of them). The others are games whose format is supported, but that we could not check with a real copy: they should work, and [your report](https://github.com/tiglate/DragonUnpackerpp/issues) helps. Some versions of a game may keep their files in another way.
+
+<details>
+<summary><b>🔫 Shooters</b> — 48 games</summary>
+
+| Game | Files |
+|---|---|
+| ✅ Abuse | `.spe` `.lvl` |
+| Aliens vs. Predator | `.rff` `.ffl` |
+| Aliens vs. Predator (2010) | `.asr` `.stm` |
+| Aliens vs. Predator 2 | `.rez` |
+| Battlefield 1942 | `.rfa` |
+| ✅ Blood | `.rff` `.art` |
+| ✅ Boltgun | `.pak` |
+| Comanche 4 | `.pff` |
+| ✅ Dark Forces<br>✅ Dark Forces Remaster | `.gob` `.lfd` |
+| Delta Force<br>Delta Force 2<br>Delta Force: Land Warrior | `.pff` |
+| ✅ Descent<br>Descent 2<br>✅ Descent 3 | `.hog` `.mn3` |
+| ✅ Deus Ex | `.utx` `.uax` `.umx` `.u` |
+| Doom 3 | `.pk4` |
+| ✅ Doom<br>Doom II<br>Heretic<br>Hexen | `.wad` |
+| ✅ Duke Nukem 3D<br>✅ Shadow Warrior | `.grp` `.art` |
+| Enclave | `.xwc` `.xtc` |
+| F.E.A.R. | `.arch00` |
+| Gunlok | `.dat` |
+| Half-Life | `.pak` `.wad` |
+| James Bond 007: NightFire | `.007` |
+| Jedi Knight: Dark Forces II | `.gob` |
+| MDK | `.sni` |
+| Mortyr | `.hal` |
+| No One Lives Forever<br>Shogo | `.rez` |
+| Operation Flashpoint | `.pbo` |
+| Painkiller | `.pak` |
+| ✅ Postal | `.sak` |
+| Quake III Arena | `.pk3` |
+| ✅ Quake<br>Quake II | `.pak` `.wad` `.dm2` |
+| ✅ Requiem: Avenging Angel | `.art` `.jam` `.mdl` |
+| Rune<br>Unreal<br>Unreal Tournament | `.utx` `.uax` `.umx` `.u` |
+| ✅ SiN Gold | `.sin` |
+| Star Wars: Starfighter | `.pak` |
+| Starsiege: Tribes | `.vol` |
+| Vietcong | `.cbf` |
+
+</details>
+
+<details>
+<summary><b>⚔️ Action and adventure</b> — 37 games</summary>
+
+| Game | Files |
+|---|---|
+| Assassin's Creed | `.forge` |
+| Astebreed<br>Ether Vapor Remaster<br>Fairy Bloom Freesia | `.tgp` |
+| ✅ Blasphemous 2 | `.bundle` |
+| BloodRayne<br>Nocturne | `.pod` |
+| ✅ Celeste | `.bank` |
+| The Chronicles of Riddick | `.xwc` `.xtc` |
+| Dreamfall: The Longest Journey | `.pak` |
+| The Fifth Element | `.mrc` |
+| ✅ The Flame in the Flood | `.pak` |
+| Freedom Fighters | `.prm` `.tex` |
+| Geometry Wars 3 | `.wad` |
+| Ghostbusters: Sanctum of Slime | `.pak` |
+| Giants: Citizen Kabuto | `.gzp` |
+| Grand Theft Auto III<br>Grand Theft Auto: Vice City | `.img` `.dir` `.adf` |
+| Heath: The Unchosen Path | `.nrm` |
+| Hidden & Dangerous | `.dta` |
+| Hitman 2: Silent Assassin<br>✅ Hitman: Contracts | `.prm` `.tex` `.zip` |
+| ✅ Hollow Knight: Silksong | `.bundle` |
+| ✅ Huntdown<br>✅ Metal Unit<br>✅ Skul: The Hero Slayer | `.bundle` `.assets` |
+| Indiana Jones and the Infernal Machine | `.gob` |
+| LEGO Star Wars | `.dat` |
+| Leisure Suit Larry: Magna Cum Laude | `.jam` |
+| ✅ Momodora | `.win` `.unx` |
+| ✅ Primal Light | `.pck` |
+| Prototype<br>Scarface<br>The Incredible Hulk: Ultimate Destruction | `.rcf` |
+| ✅ Shovel Knight | `.pak` `.anb` |
+| ✅ Tails of Iron<br>✅ Unsighted | `.bank` |
+
+</details>
+
+<details>
+<summary><b>🏰 Strategy and simulation</b> — 35 games</summary>
+
+| Game | Files |
+|---|---|
+| Act of War | `.dat` |
+| Age of Empires II | `.drs` |
+| Age of Empires III<br>Age of Mythology | `.bar` |
+| Ascendancy | `.cob` |
+| BattleForge | `.pak` |
+| Black & White<br>Black & White 2 | `.lug` `.sad` `.stuff` |
+| C&C: Generals<br>C&C: Generals – Zero Hour<br>C&C: Red Alert 3 | `.big` |
+| Civilization IV<br>Civilization V | `.fpk` |
+| Command & Conquer<br>C&C: Red Alert<br>C&C: Tiberian Sun | `.mix` |
+| Commandos 3 | `.pck` |
+| Dungeon Keeper 2 | `.wad` `.sdt` |
+| Emperor: Battle for Dune | `.bag` `.rfh` |
+| Empires: Dawn of the Modern World | `.ssa` |
+| ✅ Heroes of Might and Magic III | `.snd` |
+| ✅ Heroes of Might and Magic IV | `.h4r` |
+| ✅ Jagged Alliance 2 | `.slf` |
+| The Lord of the Rings: The Battle for Middle-earth | `.big` |
+| The Movies | `.pak` |
+| ✅ Port Royale 2 | `.cpr` |
+| The Sims | `.far` |
+| SpellForce | `.pak` |
+| ✅ Total Annihilation | `.hpi` `.ufo` `.ccx` |
+| UFO: Aftermath<br>UFO: Aftershock<br>UFO: Afterlight | `.vfs` |
+| ✅ Warlords Battlecry<br>✅ Warlords Battlecry II<br>✅ Warlords Battlecry III | `.xcr` |
+
+</details>
+
+<details>
+<summary><b>🧙 Role-playing</b> — 19 games</summary>
+
+| Game | Files |
+|---|---|
+| ✅ Ara Fell<br>✅ Chained Echoes | `.bundle` `.assets` |
+| ✅ CrossCode | `.pak` |
+| Darkstone | `.mtf` |
+| Dragon Age: Origins | `.erf` |
+| The Elder Scrolls IV: Oblivion | `.bsa` |
+| Entropia Universe | `.bnt` |
+| EVE Online | `.stuff` |
+| Evil Islands | `.res` |
+| Fable: The Lost Chapters | `.big` `.lug` |
+| Florensia | `.pak` |
+| Harbinger | `.sqh` |
+| Nox | `.bag` |
+| Rage of Mages 2 | `.res` |
+| ✅ Silver | `.pak` `.spr` `.chr` |
+| South Park: The Stick of Truth | `.oaf` |
+| ✅ Undertale | `.win` `.unx` |
+| The Witcher 2 | `.dzip` |
+| Zanzarah | `.pak` |
+
+</details>
+
+<details>
+<summary><b>🏁 Racing, sports, flight and space</b> — 18 games</summary>
+
+| Game | Files |
+|---|---|
+| Breakneck<br>Excessive Speed<br>N.I.C.E. 2 | `.syn` |
+| CyberBykes: Shadow Racer VR | `.bin` |
+| EF2000<br>F-22 Air Dominance Fighter | `.dat` |
+| F1 Manager 2000 | `.rfh` |
+| FreeSpace<br>FreeSpace 2 | `.vp` |
+| Interstate '76<br>Interstate '82 | `.zfs` |
+| ✅ Moto Racer<br>✅ Moto Racer 2 | `.bkf` |
+| NASCAR Racing | `.dat` |
+| Star Crusader | `.gl` `.pak` |
+| Terminal Velocity | `.pod` |
+| Tony Hawk's Pro Skater 2 | `.pkr` |
+| TrickStyle | `.pak` |
+
+</details>
+
+<details>
+<summary><b>🧩 Puzzle, point-and-click and party</b> — 17 games</summary>
+
+| Game | Files |
+|---|---|
+| The 7th Guest | `.gjd` |
+| AGON | `.sfl` |
+| The Curse of Monkey Island | `.bun` |
+| Dig It! | `.xrs` |
+| Electranoid<br>Fuzzy's World of Miniature Space Golf | `.res` |
+| Lemmings Revolution | `.box` |
+| Myst IV: Revelation | `.m4b` |
+| Nightmares from the Deep 1<br>Nightmares from the Deep 2<br>Nightmares from the Deep 3 | `.cub` |
+| ✅ Overcooked! 2 | `.bundle` |
+| realMyst 3D | `.dni` |
+| The Secret of Monkey Island: SE<br>Monkey Island 2: SE | `.pak` |
+| Sinking Island | `.opk` |
+| Who Wants to Be a Millionaire | `.awf` |
+
+</details>
+
+### Game engines
+
+Your game is not in the lists? It may still open if it was made with one of these:
+
+| Engine | Files | What you get |
+|---|---|---|
+| ✅ **Unity** | `.bundle` `.unity3d` `.assets` | Textures, sprites, models, sounds, texts, fonts |
+| ✅ **Unreal Engine 4** | `.pak` | The files inside (not the encrypted ones) |
+| ✅ **Unreal Engine 1** | `.utx` `.uax` `.umx` `.u` | Textures, sounds, music |
+| ✅ **GameMaker** | `data.win` `game.unx` | Sounds and texture pages |
+| ✅ **Godot** | `.pck` | The files inside |
+| ✅ **XNA** | `.xnb` | Textures, sounds, fonts |
+| ✅ **FMOD** and **XACT** sound banks | `.bank` `.fsb` `.xwb` | Sounds, ready to play |
+
+### Console games
+
+| Console | Files | What you get |
+|---|---|---|
+| **Nintendo NES** | `.nes` | Graphics as tile sheets |
+| **Super Nintendo** | `.sfc` `.smc` | Compressed graphics, color palettes and sound samples of many games |
+| **Mega Drive / Genesis** | `.md` `.gen` `.bin` `.smd` | Compressed graphics, color palettes and voices of many games |
+
+It also opens `.zip`, `.pk3`, `.pk4` and other relatives of ZIP.
+
+## ❓ Questions
+
+**A game of the list does not open. What can I do?** [Tell us](https://github.com/tiglate/DragonUnpackerpp/issues) the name of the game, where you got it (Steam, GOG, CD...) and the name of the file.
+
+**I cannot hear the sounds on Linux.** Install GStreamer and its plugins (`gstreamer1.0-plugins-good` on Ubuntu, `gstreamer1-plugins-good` on Fedora).
+
+**Can I put changed files back in the game?** No, Dragon UnPACKer++ only reads and extracts.
+
+**May I use what I extract?** Game files belong to their owners. Use the program with games that you own, and ask before you publish anything taken from them.
+
+## 🐉 Credits
+
+- **Alexandre "Elbereth" Devilliers** is the original author of [Dragon UnPACKer](https://www.elberethzone.net/dragon-unpacker.html) (versions 1 to 5): the program, its plugin system, the HyperRipper, and the formats that this project is built on.
+- **Tiglate Pileser III** ported it to C++ and Qt for Windows and Linux, and added the new formats, the previews and the other new features.
+- **Crack dot Com**, the authors of Abuse, and the authors of **Abuso**, from whose sources the readers of the Abuse files were written.
 - Everyone who gave formats, plugins, translations and bug reports to Dragon UnPACKer over the years.
 
-Dragon UnPACKer++ is free software under the [Mozilla Public License 2.0](LICENSE). The original v5 sources are in the git history (tag `legacy-v5`).
+## 🛠️ For developers
 
-## Features
-
-- **Browse** archives with a folder tree and a sortable table (details or thumbnails), filter by name and by type (a list of every type in the archive, with counts), search a whole archive, folder history, recent files, drag and drop in (open) and out (extract).
-- **Open a folder** (File > Open folder, Ctrl+Shift+O, or drop one on the window): its files are shown as a tree in the Explorer panel, a double click opens one. The folder is opened again at the next start.
-- **Preview** images (TGA, DDS with BC1 to BC7, PNG, JPEG, GIF, BMP, WebP), 3D meshes (OBJ), sounds (WAV, Ogg, MP3), text and a hex dump of anything else. Previews run in worker threads and never block the window.
-- **Extract** selected entries or whole archives as background jobs with progress, cancel and a conflict policy; optionally convert images to PNG; export the entry list as CSV, JSON or text. Every name written to disk is sanitized, so a hostile archive cannot write outside the destination.
-- **Game-engine assets**: Unity asset bundles and serialized files expose the original bytes of each serialized object under `objects/Raw`, alongside exports for supported textures, sprites, cubemaps, meshes, sounds, text, and fonts. The app also opens FMOD banks, XNA `.xnb` files, XACT wave banks, and GameMaker data files. [Unity coverage](docs/UNITY_COVERAGE.md)
-- **HyperRipper** opens known archives and scans their decoded entries, finds embedded files including ZIP, FSB5, UnityFS and KTX textures, and can search inside gzip and zlib streams.
-- Dark and light themes (by default as the desktop is, following its changes), 11 languages (English, Portuguese, Spanish, Italian, French, German, Polish, Russian, Chinese, Japanese, Arabic and Hebrew, right to left included), command line hooks for scripting and tests.
-- Handles very large archives: 300,000 entries are indexed in a tenth of a second.
-
-## Supported formats
-
-156 formats are handled by the default driver (`driver/`). The list below is by family; the exact extensions are registered in each `driver/cpp/src/formats/*.cpp` (one file per format, listed in `driver/cpp/src/FormatList.inc`).
-
-| Family | Formats |
+| Document | What is in it |
 |---|---|
-| id Software and Build engine | Quake PAK, Quake / Half-Life WAD2 and WAD3, Doom WAD, Duke Nukem 3D / Shadow Warrior GRP and ART, Blood RFF, Sin SIN, Descent HOG, Dark Forces and Indiana Jones 3D GOB |
-| Modern engines | Unity (asset bundles, `.assets`, level files), Unreal Engine 4 PAK, Godot PCK, Chromium PAK, GameMaker `data.win` / `game.unx`, XNA `.xnb`, FMOD `.fsb` and `.bank`, XACT `.xwb`, Ubisoft BigFile |
-| General archives | ZIP and its relatives (PK3, PK4, KPF, JAR, APK, LOVE), RNC-compressed files, Ogg Vorbis audio and Ogg Theora video |
-| Strategy | Age of Empires 2 DRS, Age of Mythology and Age of Empires 3 BAR, Total Annihilation HPI, Command & Conquer Generals BIG, Empires SSA, Spellforce PAK, Battleforge PAK, Black & White 2 STUFF, Heroes of Might and Magic 3 SND, Ascendancy COB, Civilization FPK, Dungeon Keeper 2, Evil Islands RES, Lemmings Revolution BOX |
-| Action and adventure | Silver level packages (`.pak`, background and occlusion PNGs, navigation OBJ, camera data, and raw sections), Silver movies and artwork (`.smg`, indexed frames, and `.raw` / `.alt`, indexed bitmaps), Silver dialogue (`.eng`), Silver sprites (`.spr`, transparent PNG frames and animation tables), Silver character models (`.chr`, textured glTF preview and export, PNG textures, and OBJ geometry), animation tracks (`.anm`, `.an2`, CSV keyframes), global character templates (`.gbl`, reference positions), ASCII and compiled shapes (`.as`, `.s3d`, OBJ preview and export), 3D Studio projects (`.prj`, mesh and keyframe export), and compiled scripts (`.sct`, bytecode disassembly, data and animation tables, and raw sections), Requiem: Avenging Angel textures (`.art` + `.dat`), levels (`.jam`, their geometry previewed textured), animations and models (`.mdl`, previewed textured and animated), Abuse SPE / LVL and Drake Paint DPA, Monkey Island 3 BUN, Monkey Island Special Edition, Dreamfall PAK, GTA3 and Vice City, Hitman PRM, Oblivion BSA, Dragon Age ERF, F.E.A.R. LTAR, Postal SAK, BloodRayne POD, Terminal Velocity POD, Nocturne POD, Freespace VP, Starsiege VOL, Mortyr HAL, Giants GZP, Prototype RCF, LithTech REZ, Painkiller PAK, Tony Hawk PKR, Operation Flashpoint PBO, MDK SNI, The Movies PAK, Fable BIG, LucasArts LFD, and many more |
-| Descent 3 files inside a HOG | The interface previews and converts the files of Descent 3 (`d3.hog`): `.ogf` images and `.oaf` animations (PNG, with every frame of an animation on one sheet), `.fnt` bitmap fonts (PNG sheet of the glyphs) and `.oof` models (textured 3D viewer with the animation tracks on a slider and the glows and billboards, converted to Wavefront OBJ with one object per subobject), written from the format specification of the Descent 3 repository |
-| Console ROMs | Nintendo NES (`.nes`), Super Nintendo / Super Famicom (`.sfc`, `.smc`), Sega Mega Drive / Genesis (`.bin`, `.md`, `.gen`, `.smd`): the ROM parts and an info text (NES graphics also as tile sheets, the other ROMs are not drawn raw because most keep their art compressed); Nemesis and Kosinski compressed data of Mega Drive ROMs and the Nintendo LZ graphics of Super Nintendo ROMs (Super Mario World, Zelda 3, Super Metroid) and the LZSS of Final Fantasy VI are found and unpacked, the BRR samples of Super Nintendo ROMs and the sampled sound (drums, voices) of Mega Drive ROMs are extracted as WAV; the palettes found in a ROM are listed as `.pal` files and the tile sheets, in grays, take their colors from one of them (entry menu, "Use as palette for previews") |
+| [Development guide](docs/DEVELOPMENT.md) | Building on Linux and Windows, the packages, how the program works, how to add a format, the tests, making a release |
+| [Command line](docs/COMMAND_LINE.md) | Extracting without the window, and the other options |
+| [Formats to validate](docs/FORMATS_TO_VALIDATE.md) | What was checked with real files, format by format |
+| [Status](docs/MIGRATION.md) and [to do](TODO.md) | What is done and what is left |
 
-See the [Silver](docs/formats/SILVER_AUDIT.md) and [SiN Gold](docs/formats/SIN_GOLD_AUDIT.md) asset audits for the installed corpora and remaining decoding gaps.
-
-See [`docs/MIGRATION.md`](docs/MIGRATION.md) for the status of the port and [`docs/FORMATS_TO_VALIDATE.md`](docs/FORMATS_TO_VALIDATE.md) for the formats that still need a real file to be checked.
-
-## Building
-
-Dragon UnPACKer++ has two parts: the **driver**, a shared library written in C++20, and the **interface**, written in C++20 with Qt 6. `make.sh` builds both on Linux and `make.ps1` on Windows.
-
-### Prerequisites (Linux x86-64)
-
-| Needed for | Debian / Ubuntu packages |
-|---|---|
-| The driver | `cmake`, `ninja-build`, `g++` (C++20), `zlib1g-dev` |
-| The interface | `cmake`, `ninja-build`, `g++` (C++20), `qt6-base-dev`, `qt6-multimedia-dev`, `qt6-svg-dev`, `qt6-tools-dev`, `libspdlog-dev`, `libmsgsl-dev`, `zlib1g-dev` |
-| The tests | `python3`, `gcc`, `lzop` (and Pillow for the image checks) |
-
-```sh
-./make.sh configure      # checks that the tools are installed
-./make.sh build          # driver, then interface
-./make.sh run            # build and start the application
-./make.sh run -- --open=/path/to/pak0.pak
-```
-
-`./make.sh --help` lists every action. The most useful ones:
-
-| Command | What it does |
-|---|---|
-| `./make.sh build [driver\|ui\|cli]` | Compile one part only |
-| `./make.sh test` | Driver tests (fixtures, fuzzing, decoders against reference implementations) and interface tests |
-| `./make.sh e2e FILE...` | Extract real archives with the application and compare the MD5 of every file with the driver listing |
-| `./make.sh list FILE` / `extract FILE DIR` | Use the driver without the interface |
-| `./make.sh install -p /opt/dragonunpacker` | Install the application, the driver, the desktop file and the icons |
-| `./make.sh deb` | Make a Debian package under `dist/` |
-| `./make.sh appimage --download-runtime` | Make an AppImage under `dist/` (the option is needed only the first time) |
-| `./make.sh package` | Make a `tar.gz` under `dist/` |
-
-A plain `make` works too: it is a thin proxy to `make.sh` (extra arguments through `ARGS=`).
-
-### Linux packages
-
-`deb`, `appimage` and `package` use a production build of their own (`build/production/`): `-O3`, link time optimization, hardening, no symbols. Each package is started and must open an archive before it is written to `dist/`, next to its SHA-256.
-
-- The **Debian package** uses the libraries of the distribution, so it is for the release it was built on (built on Ubuntu 24.04, it installs on Ubuntu 24.04 and its derivatives): `sudo apt install ./dist/dragonunpacker_6.0.0-1_amd64.deb`. It needs `dpkg-dev`.
-- The **AppImage** brings Qt and the other libraries, for x86-64 distributions with a glibc at least as new as the one it was built with. The sounds and videos are played by the GStreamer of the system; without it everything else works. It needs `squashfs-tools`, `binutils`, `python3`, `curl`, `qt6-wayland` and `qt6-image-formats-plugins`.
-
-`ccache` and `mold` make the builds faster when they are installed.
-
-### Building on Windows (MSVC)
-
-`make.ps1` is the Windows counterpart of `make.sh`: same actions, same layout (`build/` for the driver, `app/build/` for the interface), with the Microsoft C++ compiler. It loads the Visual Studio environment by itself, so it can be started from a plain PowerShell.
-
-| Needed for | What |
-|---|---|
-| The compiler, CMake, Ninja | Visual Studio 2022 or later with the "Desktop development with C++" workload (CMake and Ninja come with it) |
-| The interface | Qt 6.4 or later for MSVC 64 bits with the Multimedia module, for example `python -m pip install aqtinstall` then `python -m aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -m qtmultimedia -O C:\Qt` |
-| The libraries | [vcpkg](https://github.com/microsoft/vcpkg) with `vcpkg install zlib:x64-windows spdlog:x64-windows ms-gsl:x64-windows` |
-| The tests | Python 3 on PATH (`pip install texture2ddecoder pillow` enables the texture decoder checks; the LZO check is skipped without `lzop`) |
-| The installer | [WiX Toolset](https://wixtoolset.org/) 4 or later: `dotnet tool install --global wix --version 6.0.2` (WiX 7 asks you to accept the Open Source Maintenance Fee EULA first, version 6 does not) |
-
-Qt is found in `QT_ROOT` (or `QTDIR`, `Qt6_DIR`), then under `C:\Qt` and `C:\dev\Qt`; vcpkg in `VCPKG_ROOT`, then `C:\dev\vcpkg` and `C:\vcpkg`.
-
-```powershell
-.\make.ps1 configure      # shows what was found and what is missing
-.\make.ps1 build          # driver (build\plugins\drv_default.d6d), then interface
-.\make.ps1 run -- --open=C:\games\Quake\id1\pak0.pak
-.\make.ps1 test           # driver tests, then interface tests
-.\make.ps1 install -p C:\DragonUnpacker   # dragonunpacker.exe, Qt DLLs, plugins\drv_default.d6d, C++ runtime
-.\make.ps1 package        # dist\dragonunpacker-windows-x64.zip
-.\make.ps1 msi            # dist\dragonunpacker-6.0.0-x64.msi (WiX; install folder and license pages)
-```
-
-`.\make.ps1 -h` lists every action (`build [all|driver|ui|cli]`, `rebuild`, `test-driver`, `test-ui`, `e2e`, `sweep`, `bench`, `list`, `extract`, `clean`, `purge`, `declutter`...); they behave as the ones of `make.sh`. If PowerShell refuses to run the script, start it with `powershell -ExecutionPolicy Bypass -File .\make.ps1 ...`. The installation needs no Visual C++ Redistributable (the runtime DLLs are copied next to the program). The MSI installs for all users under `C:\Program Files\Dragon UnPACKer++` and adds a Start menu shortcut; the WiX source is `installer/dragonunpacker.wxs`.
-
-On a machine that is busy (antivirus scanning freshly built programs), the first launches of the offscreen UI smoke tests can take a minute and hit the 60 s timeout of ctest: run them again.
-
-### Command line
-
-```
-dragonunpacker [archive]
-    --open=FILE --folder=a/b --select=NAME      open an archive and select something
-    --open-folder=DIR                           show the files of a folder in the Explorer panel
-    --extract-all=DIR | --extract-selected=DIR   extract and exit (with --quit)
-    --convert-images  --convert-models           with --extract-all: images as PNG, models as glTF
-    --theme=system|dark|light  --settings=FILE  appearance and settings file
-    --plugin=FILE                               use another driver (or set DUP_PLUGIN)
-    --screenshot=FILE.png  --quit               for automated tests
-    -platform offscreen                         no display needed
-```
-
-Use `dragonunpacker --hyperripper=FILE --rip-diagnostics` to list HyperRipper results and scan diagnostics without a window. Raw matches are reported as type, offset, and size. Results found in decoded content include a source path and use offsets relative to that source. Add `--rip-deep` to try gzip and zlib streams, `--rip-inside` to continue scanning inside accepted matches, or `--rip-raw` to bypass the archive driver. In the dialog, HRF exports include matches with byte ranges in the original file. [HyperRipper recovery plan](docs/HYPERRIPPER_PLAN.md)
-
-## How it works
-
-```
- ┌──────────────────────────┐        plain C ABI ("DUDI 7")        ┌───────────────────────────┐
- │ app/   Qt 6 interface    │  dlopen  ─────────────────────────▶  │ driver/   format driver   │
- │ models, previews, jobs,  │  ◀─────  fixed width integers,       │ C++20, one file per format│
- │ HyperRipper, themes      │          UTF-8 strings, status codes │ format, no UI at all      │
- └──────────────────────────┘                                      └───────────────────────────┘
-```
-
-The interface knows nothing about file formats. Formats live in driver libraries (`*.d6d`, `.so` on Linux) loaded at run time through a small C interface: open an archive, count the entries, read an entry's name, offset and size, extract an entry into a callback. There are no C++ types, exceptions or callbacks with hidden state across the boundary, so a driver can be written in any language that can export C functions. The contract is documented in [`driver/contract/dudi7.h`](driver/contract/dudi7.h) and [`DUDI7.md`](driver/contract/DUDI7.md) (the rules and the order of the calls).
-
-Adding a format is one C++ file: subclass `Archive`, implement `Check` (is this my format?) and `Parse` (fill the entry list), register it in `FormatList.inc`, and add a fixture to the tests. The checklist and the pitfalls are in [`CLAUDE.md`](CLAUDE.md).
-
-## Repository layout
-
-| Folder | Content |
-|---|---|
-| `app/` | The Qt 6 interface (C++20, CMake). `src/Dudi7` wraps the C ABI, `src/Core` has no Qt (extraction, index, previews' decoders), `src/Ui` is the interface |
-| `driver/cpp/` | The default driver: one file per format (`src/formats`) plus decoders (`src/codecs`: LZMA, LZO, LZ4, LZX, crunch, ETC, ASTC, Vorbis repacking) |
-| `driver/contract/` | The DUDI 7 contract (C header and the rules, `DUDI7.md`) |
-| `driver/tools/` | The `dudi7cli` command line tool used by the tests |
-| `driver/tests/` | C harness, fixture generator for every format, fuzzer, and independent Python readers used to verify real files |
-| `driver/data/` | Data that the driver is built from (the names of the Westwood MIX files) |
-| `docs/` | Migration notes, the interface design document, the formats of the files of Dragon UnPACKer (`docs/formats`), the manual (LaTeX) |
-
-## Tests
-
-`./make.sh test` needs no game files. The driver is driven from C (to prove the ABI is plain) against synthetic fixtures of every format, mutated by a fuzzer (thousands of runs; any generic error is a bug), and its decoders are compared with the reference implementations (liblzma, lzop, `texture2ddecoder`). The interface has unit tests plus smoke tests that start the real application offscreen. Archives from real games were used to check the formats listed in `docs/MIGRATION.md`; `./make.sh e2e` and `driver/tests/run_real.sh` repeat those checks on your own files.
-
-## Status
-
-The Linux and Windows (MSVC, with an MSI installer) builds are complete and usable; on Windows the driver tests and the 27 interface tests pass. Next: validating more formats with real files and an AppImage or Flatpak (see [`docs/MIGRATION.md`](docs/MIGRATION.md)). macOS is not supported.
-
-## License
-
-Dragon UnPACKer is free software under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). Game files remain the property of their owners: use the program on files you are entitled to open.
+Dragon UnPACKer++ is free software under the [Mozilla Public License 2.0](LICENSE).

@@ -39,7 +39,7 @@ Kept from `legacy/`: the HRF specification and the DUHTComp documentation (`docs
 ## Open
 
 - [ ] **Validation with real files**: see `FORMATS_TO_VALIDATE.md` (about 90 formats were only seen as fixtures).
-- [ ] **Continuous integration** (GitHub Actions): build the driver and the application and run `test-driver` and `test-ui` on every push.
-- [x] **Windows (MSVC)**: built and tested with MSVC 19.51, Qt 6.8.3 and vcpkg (`make.ps1`: build, test, install, package, msi). Fixed on the way: exports through `drv_default.def`, the `\` separator in the file names of the XNB and Unity stream lookups, `dudi7cli` and the C harness with `LoadLibrary`. The `windows` job of `.github/workflows/ci.yml` runs the same `make.ps1` steps (Qt through install-qt-action, vcpkg, WiX 6) and uploads the MSI; it has not run on GitHub yet: read its first log. Still open: real game archives with non-ASCII paths.
-- [ ] Packaging for Linux beyond the tarball (AppImage or Flatpak).
+- [x] **Continuous integration** (GitHub Actions): `ci.yml` builds and tests on Linux and Windows and makes the packages; `release.yml` publishes them for a tag.
+- [x] **Windows (MSVC)**: built and tested with MSVC 19.51, Qt 6.8.3 and vcpkg (`make.ps1`: build, test, install, package, msi). Fixed on the way: exports through `drv_default.def`, the `\` separator in the file names of the XNB and Unity stream lookups, `dudi7cli` and the C harness with `LoadLibrary`. The `windows` job of `.github/workflows/ci.yml` runs the same `make.ps1` steps (Qt through install-qt-action, vcpkg, WiX 6) and uploads the MSI. Still open: real game archives with non-ASCII paths.
+- [x] Packaging for Linux: `.deb` and AppImage.
 - [ ] Silver PAK: the unpacked data has an unknown inner layout (exposed as one `.bin`); keyed RNC files; Blood RFF 2.x alpha; FSB4 and the raw FMOD codecs (no sample to check them with).
