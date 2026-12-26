@@ -5,6 +5,7 @@
 #include "PathUtil.h"
 #include "Registry.h"
 #include "codecs/Dm2Demo.h"
+#include "codecs/Dm2State.h"
 
 #include <algorithm>
 #include <array>
@@ -32,7 +33,11 @@ class DemoArchive : public Archive
         std::vector<std::byte> bytes(length);
         _stream->Seek(0);
         _stream->ReadBuffer(bytes.data(), bytes.size());
-        auto report = DescribeDm2(bytes, static_cast<std::uint64_t>(_stream->Size()));
+        // the frames are decoded for SiN; the demos of Quake II (protocol 34) have the report of their packets only
+        const bool sin = ProbeDm2(bytes, static_cast<std::uint64_t>(_stream->Size())) == 4;
+        if (sin)
+            _state = DecodeSinDemo(bytes);
+        auto report = DescribeDm2(bytes, static_cast<std::uint64_t>(_stream->Size()), _state.Summary);
         if (!report)
             Fail(DUDI7_ERR_NOTFORMAT, "Invalid or unsupported DM2 server header");
         _report = std::move(*report);
@@ -40,18 +45,29 @@ class DemoArchive : public Archive
         _dirSeparator = "/";
         _extractInternal = true;
         Add("demo.json", 0, static_cast<int64_t>(_report.size()));
+        if (sin)
+        {
+            Add("player.csv", 0, static_cast<int64_t>(_state.Player.size()));
+            Add("entities.csv", 0, static_cast<int64_t>(_state.Entities.size()));
+            Add("events.json", 0, static_cast<int64_t>(_state.Events.size()));
+        }
         Add("source/" + FileNameOf(_stream->Path()), 0, _stream->Size());
     }
 
     auto Extract(int64_t index, const Sink &sink) -> int32_t override
     {
-        if (index == 0)
-            return ExtractBytes(_report.data(), static_cast<int64_t>(_report.size()), sink);
+        const std::array<const std::string *, 4> texts{&_report, &_state.Player, &_state.Entities, &_state.Events};
+        if (index >= 0 && index < Count() - 1)
+        {
+            const auto &text = *texts[static_cast<std::size_t>(index)];
+            return ExtractBytes(text.data(), static_cast<int64_t>(text.size()), sink);
+        }
         return Archive::Extract(index, sink);
     }
 
   private:
     std::string _report;
+    Dm2State _state;
 };
 } // namespace
 

@@ -23,6 +23,13 @@ add_library(Core STATIC
     Core/SinBsp.cpp
     Core/SinMapPalette.cpp
     Core/SinPath.cpp
+    Core/SinSprite.cpp
+    Core/PsdDecoder.cpp
+    Core/OofExport.cpp
+    Core/SinBspScene.cpp
+    Core/SinResources.cpp
+    Core/SceneConverter.cpp
+    Core/OofTextures.cpp
     Core/SinArchiveModels.cpp
     Core/SinExport.cpp
     Core/RigModel.cpp
@@ -42,6 +49,8 @@ Core/OofRender.cpp
     Core/RipNaming.cpp
     Core/PreviewWorker.cpp
     ${PROJECT_SOURCE_DIR}/../driver/cpp/src/codecs/Dm2Demo.cpp
+    ${PROJECT_SOURCE_DIR}/../driver/cpp/src/codecs/Dm2State.cpp
+    ${PROJECT_SOURCE_DIR}/../driver/cpp/src/codecs/SinWallTexture.cpp
     ${PROJECT_SOURCE_DIR}/../driver/cpp/src/codecs/MilesPlugin.cpp
     Core/TgaDecoder.cpp
     Core/ThumbnailWorker.cpp)

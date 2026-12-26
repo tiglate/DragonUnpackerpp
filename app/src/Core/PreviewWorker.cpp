@@ -6,8 +6,16 @@
 #include "Core/SinArchiveModels.h"
 #include "Core/SinBsp.h"
 #include "Core/SinMapPalette.h"
+#include "Core/SinModel.h"
 #include "Core/SinPath.h"
+#include "Core/OofTextures.h"
+#include "Core/PsdDecoder.h"
+#include "Core/SinBspScene.h"
+#include "Core/SinResources.h"
+#include "Core/SinSprite.h"
+#include "codecs/LegacyScriptText.h"
 #include "codecs/Dm2Demo.h"
+#include "codecs/Dm2State.h"
 #include "codecs/MilesPlugin.h"
 
 #include "Core/DdsDecoder.h"
@@ -118,13 +126,6 @@ auto HexDump(std::span<const std::byte> bytes) -> std::string
     return text;
 }
 
-/// The entries of the archive by file name (lower case), built when a model needs its textures.
-struct ArchiveNames
-{
-    bool Built{false};
-    std::unordered_map<std::string, std::int64_t> ByName;
-};
-
 auto LowerName(std::string name) -> std::string
 {
     for (auto &c : name)
@@ -132,64 +133,6 @@ auto LowerName(std::string name) -> std::string
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
     return name;
-}
-
-/// The picture of a texture of a model: the engine looks for a game texture whose bitmap is "name.OGF" (the material database
-/// is not read here), so the entry of that name is used, or an OAF animation (its first frame).
-auto MakeTextureResolver(const Dudi7::IArchive &archive, ArchiveNames &names) -> OofTextureResolver
-{
-    if (!names.Built)
-    {
-        names.Built = true;
-        for (std::int64_t i = 0; i < archive.GetEntryCount(); ++i)
-        {
-            auto name = archive.GetEntry(i).Name;
-            const auto slash = name.find_last_of("/\\");
-            names.ByName.emplace(LowerName(slash == std::string::npos ? name : name.substr(slash + 1)), i);
-        }
-    }
-    auto cache = std::make_shared<std::unordered_map<std::string, std::shared_ptr<const DecodedImage>>>();
-    return [&archive, &names, cache](const std::string &name) -> std::shared_ptr<const DecodedImage> {
-        const auto key = LowerName(name);
-        if (const auto found = cache->find(key); found != cache->end())
-        {
-            return found->second;
-        }
-        std::shared_ptr<const DecodedImage> image;
-        for (const char *suffix : {".ogf", ".oaf"})
-        {
-            const auto entry = names.ByName.find(key + suffix);
-            if (entry == names.ByName.end())
-            {
-                continue;
-            }
-            try
-            {
-                const auto bytes = archive.ExtractToMemory(entry->second, 16U * 1024 * 1024);
-                if (suffix[1] == 'o' && suffix[2] == 'g')
-                {
-                    if (auto ogf = DecodeOgf(bytes))
-                    {
-                        image = std::make_shared<const DecodedImage>(std::move(ogf->Levels.front()));
-                    }
-                }
-                else if (auto oaf = DecodeOaf(bytes))
-                {
-                    image = std::make_shared<const DecodedImage>(std::move(oaf->Frames.front().Levels.front()));
-                }
-            }
-            catch (const std::exception &)
-            {
-                // an unreadable texture is a missing one
-            }
-            if (image != nullptr)
-            {
-                break;
-            }
-        }
-        cache->emplace(key, image);
-        return image;
-    };
 }
 
 /// The art archives of the game that the pictures of the Requiem models come from, kept open between previews (opening one
@@ -313,9 +256,9 @@ auto IsOutrageExtension(const std::string &extension) -> bool
     return extension == "ogf" || extension == "oaf" || extension == "fnt" || extension == "oof";
 }
 
-const std::set<std::string> IMAGE_FILE_EXTENSIONS{"png", "jpg", "jpeg", "bmp", "gif", "ppm", "webp"};
+const std::set<std::string> IMAGE_FILE_EXTENSIONS{"png", "jpg", "jpeg", "bmp", "gif", "ppm", "webp", "ico"};
 const std::set<std::string> FONT_EXTENSIONS{"ttf", "otf", "ttc", "otc"};
-const std::set<std::string> AUDIO_EXTENSIONS{"wav", "mp3", "ogg", "flac", "oga", "opus"};
+const std::set<std::string> AUDIO_EXTENSIONS{"wav", "aif", "aiff", "mp3", "ogg", "flac", "oga", "opus"};
 const std::set<std::string> TEXT_EXTENSIONS{"txt", "json", "xml", "ini", "cfg", "conf", "lua", "c", "h", "cpp", "hpp", "cs", "csv", "md", "yml", "yaml",
                                             "html", "htm", "css", "js", "py", "shader", "fnt", "obj", "mtl", "log", "bat", "sh", "toml", "def", "lst"};
 
@@ -347,6 +290,40 @@ auto HasUtf16Bom(std::span<const std::byte> bytes) -> bool
     const auto second = static_cast<unsigned char>(bytes[1]);
     return (first == 0xff && second == 0xfe) || (first == 0xfe && second == 0xff);
 }
+
+auto DecodeLegacyScript(std::span<const std::byte> bytes) -> std::optional<std::string>
+{
+    if (bytes.empty() || !std::ranges::all_of(Dud::WithoutDosEnd(bytes), [](std::byte byte) {
+            return Dud::IsLegacyScriptTextByte(std::to_integer<std::uint8_t>(byte));
+        }))
+        return std::nullopt;
+
+    // Windows-1252 localization files, including the punctuation range that
+    // differs from ISO-8859-1. Convert to UTF-8 for the structured text viewer.
+    constexpr std::uint16_t windows[] = {0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021,
+        0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d, 0x17d, 0x8f, 0x90, 0x2018, 0x2019, 0x201c,
+        0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178};
+    std::string text;
+    for (const auto byte : Dud::WithoutDosEnd(bytes))
+    {
+        const unsigned value = std::to_integer<unsigned>(byte);
+        const unsigned code = value >= 128 && value < 160 ? windows[value - 128] : value;
+        if (code < 128)
+            text += static_cast<char>(code);
+        else if (code < 2048)
+        {
+            text += static_cast<char>(0xc0 | (code >> 6));
+            text += static_cast<char>(0x80 | (code & 63));
+        }
+        else
+        {
+            text += static_cast<char>(0xe0 | (code >> 12));
+            text += static_cast<char>(0x80 | ((code >> 6) & 63));
+            text += static_cast<char>(0x80 | (code & 63));
+        }
+    }
+    return text;
+}
 } // namespace
 
 auto PreviewWorker::Prepare(const std::string &fileName, const std::string &formatId, std::span<const std::byte> bytes, std::int64_t entrySize,
@@ -362,14 +339,47 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
         result.ResourceName = fileName.substr(0, fileName.find_last_of('.'));
         result.ResourceReport = std::move(report);
     };
+    if (extension == "spr" && IsSinSprite(bytes) && !truncated)
+    {
+        if (auto sprite = DecodeSinSprite(bytes, context.Textures, fileName))
+        {
+            setReport(std::move(sprite->Report));
+            if (sprite->Image.Width != 0)
+            {
+                result.Kind = PreviewKind::IMAGE;
+                result.Image = std::move(sprite->Image);
+            }
+            else
+            {
+                result.Kind = PreviewKind::TEXT;
+                result.Text = result.ResourceReport;
+                result.Extension = "json";
+            }
+            if (!sprite->MissingImages.empty())
+                result.Message = std::to_string(sprite->MissingImages.size()) + " referenced sprite images unavailable";
+            return result;
+        }
+    }
     if (extension == "bsp" && IsSinBsp(bytes))
     {
         if (!truncated)
         {
             if (auto bsp = DecodeSinBsp(bytes))
             {
-                result.Kind = PreviewKind::MESH;
-                result.Geometry = std::make_shared<const Mesh>(std::move(bsp->Geometry));
+                if (auto scene = DecodeSinBspScene(bytes, context.Textures))
+                {
+                    result.Kind = PreviewKind::RIG;
+                    result.Rig = scene->Rig;
+                    if (scene->FoundTextures < scene->TextureCount)
+                        result.Message = std::to_string(scene->FoundTextures) + " of " + std::to_string(scene->TextureCount) + " textures found";
+                    result.Map = std::make_shared<const SinBspScene>(std::move(*scene));
+                }
+                else
+                {
+                    result.Kind = PreviewKind::MESH;
+                    result.Geometry = std::make_shared<const Mesh>(std::move(bsp->Geometry));
+                }
+                result.ModelName = fileName.substr(0, fileName.find_last_of('.'));
                 result.MapEntities = std::move(bsp->Entities);
                 setReport(std::move(bsp->Report));
                 return result;
@@ -411,7 +421,29 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
         result.Message = truncated ? "the path file exceeds the preview size limit" : "invalid SiN path data";
     }
 
+    if (extension == "psd" && !truncated)
+    {
+        if (auto psd = DecodePsd(bytes))
+        {
+            result.Kind = PreviewKind::IMAGE;
+            result.Image = std::move(psd->Composite);
+            setReport(std::move(psd->Report));
+            return result;
+        }
+        result.Message = "unsupported or damaged PSD file (8-bit RGB is supported)";
+    }
+
     const TextureEntry texture{formatId, fileName, context.DataX, context.DataY};
+    if (extension == "swl" && !truncated)
+    {
+        if (auto wall = DecodeSinWallTexture(bytes))
+        {
+            result.Kind = PreviewKind::IMAGE;
+            result.Image = std::move(wall->Levels.front());
+            setReport(std::move(wall->Report));
+            return result;
+        }
+    }
     if (IsTextureEntry(texture))
     {
         if (NeedsPalette(texture) && context.Palette == nullptr)
@@ -429,7 +461,7 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
             result.Message = truncated ? "the image is too large to preview" : "cannot decode this texture";
         }
     }
-    else if (extension == "tga")
+    else if (extension == "tga" || extension == "med")
     {
         if (auto image = DecodeTga(bytes, context.Palette))
         {
@@ -517,6 +549,7 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
                 }
                 result.Kind = PreviewKind::MODEL;
                 result.Scene = std::move(scene);
+                result.ModelName = fileName.substr(0, fileName.find_last_of('.'));
                 return result;
             }
         }
@@ -567,6 +600,8 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
             }
             result.Kind = PreviewKind::RIG;
             result.Rig = std::move(scene);
+            result.ModelName = fileName.substr(0, fileName.find_last_of('.'));
+            result.ModelDocument.assign(reinterpret_cast<const char *>(bytes.data()), bytes.size());
             return result;
         }
         result.Message = "Unsupported glTF model";
@@ -577,6 +612,8 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
         {
             result.Kind = PreviewKind::MESH;
             result.Geometry = std::make_shared<const Mesh>(std::move(*mesh));
+            result.ModelName = fileName.substr(0, fileName.find_last_of('.'));
+            result.ModelDocument.assign(reinterpret_cast<const char *>(bytes.data()), bytes.size());
             return result;
         }
         // not a usable mesh: shown as text below
@@ -607,12 +644,17 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
     else if ((AUDIO_EXTENSIONS.contains(extension) || extension == "ogv") && !truncated)
     {
         result.Kind = extension == "ogv" ? PreviewKind::VIDEO : PreviewKind::AUDIO;
+        if (extension == "wav" && bytes.size() >= 12 && std::memcmp(bytes.data(), "FORM", 4) == 0 &&
+            (std::memcmp(bytes.data() + 8, "AIFF", 4) == 0 || std::memcmp(bytes.data() + 8, "AIFC", 4) == 0))
+            result.Extension = "aiff";
         result.Bytes.assign(bytes.begin(), bytes.end());
         return result;
     }
     else if (extension == "dm2" && entrySize >= 0)
     {
-        if (auto report = Dud::DescribeDm2(bytes, static_cast<std::uint64_t>(entrySize)))
+        const auto size = static_cast<std::uint64_t>(entrySize);
+        const auto state = Dud::ProbeDm2(bytes, size) == 4 ? Dud::DecodeSinDemo(bytes).Summary : std::string();
+        if (auto report = Dud::DescribeDm2(bytes, size, state))
         {
             result.Kind = PreviewKind::TEXT;
             result.Text = std::move(*report);
@@ -651,6 +693,17 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
             result.Message = "only the beginning is shown";
         }
         return result;
+    }
+    else if (Dud::IsLegacyScriptExtension(extension))
+    {
+        if (auto text = DecodeLegacyScript(bytes))
+        {
+            result.Kind = PreviewKind::TEXT;
+            result.Text = std::move(*text);
+            result.TextTruncated = truncated;
+            result.Message = truncated ? "Windows-1252 text (only the beginning is shown)" : "Windows-1252 text";
+            return result;
+        }
     }
 
     if (bytes.empty())
@@ -710,6 +763,7 @@ void PreviewWorker::Run(const std::stop_token &stop)
     ArchiveNames names;
     RigTextureCache rigTextures;
     std::unique_ptr<SinArchiveModels> sinModels;
+    OofTextureResolver sinImages; // of the archive: dropped before it
     while (true)
     {
         PreviewRequest request;
@@ -729,6 +783,7 @@ void PreviewWorker::Run(const std::stop_token &stop)
             if (archive == nullptr || archiveSource != request.Source.get())
             {
                 sinModels.reset();
+                sinImages = nullptr;
                 archive.reset();
                 archive = request.Source->Open();
                 archiveSource = request.Source.get();
@@ -752,9 +807,9 @@ void PreviewWorker::Run(const std::stop_token &stop)
             const bool sinModel = IsSinModelEntry(previewName);
             const auto mediaPath = request.FormatId == "OGGMEDIA" && request.Entry == 0 && info.DataX != 0
                                        ? request.Source->GetPath() : std::filesystem::path();
-            const bool text = TEXT_EXTENSIONS.contains(extension) || request.FormatId == "PLAINTEXT";
+            const bool text = TEXT_EXTENSIONS.contains(extension) || Dud::IsLegacyScriptExtension(extension) || request.FormatId == "PLAINTEXT";
             std::size_t limit = text ? _textLimit.load() : HEX_BYTES;
-            if (extension == "tga" || extension == "dds" || extension == "obj" || extension == "gltf" || sinModel || IsOutrageExtension(extension) || IMAGE_FILE_EXTENSIONS.contains(extension) || HasTextureExtension(request.FileName))
+            if (extension == "tga" || extension == "med" || extension == "dds" || extension == "obj" || extension == "gltf" || sinModel || IsOutrageExtension(extension) || IMAGE_FILE_EXTENSIONS.contains(extension) || HasTextureExtension(request.FileName))
             {
                 limit = _imageLimit.load();
             }
@@ -770,7 +825,7 @@ void PreviewWorker::Run(const std::stop_token &stop)
             {
                 limit = Dud::MilesPluginMaxBytes;
             }
-            else if (extension == "bsp" || extension == "pth")
+            else if (extension == "bsp" || extension == "pth" || extension == "spr" || extension == "psd")
             {
                 limit = _imageLimit.load();
             }
@@ -835,6 +890,12 @@ void PreviewWorker::Run(const std::stop_token &stop)
             {
                 context.Textures = MakeTextureResolver(*archive, names);
             }
+            else if ((extension == "spr" && IsSinSprite(bytes)) || (extension == "bsp" && IsSinBsp(bytes)))
+            {
+                if (!sinImages)
+                    sinImages = MakeSinImageResolver(*archive, request.Source.get());
+                context.Textures = sinImages;
+            }
             else if (extension == "gltf")
             {
                 context.RigTexture = MakeRigTextureResolver(*request.Source, rigTextures);
@@ -852,7 +913,7 @@ void PreviewWorker::Run(const std::stop_token &stop)
                 std::memcmp(bytes.data(), extension == "sam" ? "SAM " : "SBM ", 4) == 0)
             {
                 if (!sinModels)
-                    sinModels = std::make_unique<SinArchiveModels>(*archive);
+                    sinModels = std::make_unique<SinArchiveModels>(*archive, request.Source.get());
                 if (auto scene = sinModels->Load(previewIndex, _imageLimit.load()))
                 {
                     result.Kind = PreviewKind::RIG;
@@ -863,7 +924,17 @@ void PreviewWorker::Run(const std::stop_token &stop)
                     result.Message.clear();
                 }
                 else
+                {
                     result.Message = "A compatible SiN model and animation are needed for the preview.";
+                    if (auto report = DescribeSinModelPart(bytes); !report.empty())
+                    {
+                        result.Kind = PreviewKind::TEXT;
+                        result.Extension = "json";
+                        result.Text = report;
+                        result.ResourceName = previewName.substr(0, previewName.size() - 4);
+                        result.ResourceReport = std::move(report);
+                    }
+                }
             }
             if (decoded)
             {
@@ -882,6 +953,7 @@ void PreviewWorker::Run(const std::stop_token &stop)
             result.Kind = PreviewKind::ERROR_MESSAGE;
             result.Message = error.what();
             sinModels.reset();
+            sinImages = nullptr;
             archive.reset();
         }
         result.Generation = request.Generation;

@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
     dudi7_driver_info di; memset(&di, 0, sizeof di);
     CHECK(DrvInfo(&di) == DUDI7_OK);
     CHECK(di.struct_size == sizeof di);
-    CHECK(di.format_count == 154 && di.name && !strcmp(di.name, "Default Driver"));
+    CHECK(di.format_count == 157 && di.name && !strcmp(di.name, "Default Driver"));
     dudi7_format_info fi; memset(&fi, 0, sizeof fi);
     CHECK(FmtInfo(0, &fi) == DUDI7_OK && fi.struct_size == sizeof fi);
     CHECK(fi.extensions && !strcmp(fi.extensions, "*.PAK"));
@@ -190,9 +190,13 @@ int main(int argc, char **argv) {
           "source/test.assets", "source/test.assets.resS", "source/test.assets.resource" },
           { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 } },
         { "test.assets.resS", "UnityAssetsStream", "/", 2, { "objects/Texture2D/dxt5.dds", "source/test.assets.resS" }, { -1, -1 } },
-        { "sin-demo.dm2", "DM2", "/", 2, { "demo.json", "source/sin-demo.dm2" }, { -1, -1 } },
+        { "sin-demo.dm2", "DM2", "/", 5, { "demo.json", "player.csv", "entities.csv", "events.json", "source/sin-demo.dm2" }, { -1, -1, -1, -1, -1 } },
         { "q2-demo.dm2", "DM2", "/", 2, { "demo.json", "source/q2-demo.dm2" }, { -1, -1 } },
         { "sin-filter.flt", "MILESRIB", "/", 2, { "plugin.json", "source/sin-filter.flt" }, { -1, -1 } },
+        { "module.dll", "PEMODULE", "/", 6, { "module.json", "sections/.rsrc", "resources/bitmap/7_1033.bmp", "resources/icon/1_1033.bin",
+          "resources/group_icon/MAIN_1033.ico", "resources/rcdata/9_0.bin" }, { -1, -1, -1, -1, -1, -1 } },
+        { "sin-wall.swl", "SINWALL", "/", 6, { "mipmaps/mip0.png", "mipmaps/mip1.png", "mipmaps/mip2.png",
+          "mipmaps/mip3.png", "texture.json", "source/sin-wall.swl" }, { -1, -1, -1, -1, -1, -1 } },
         { "test.assets.resource", "UnityAssetsStream", "/", 2, { "objects/AudioClip/snd.fsb", "source/test.assets.resource" }, { -1, -1 } },
         { "test.wad", "DAWL", "\\", 3, { "XML\\30-00000001-00000000-00000000.xml", "Textures\\4\\4-00000002-00000000-00000000.tga", "99-00000003-00000000-00000000.063" }, { 0, 1, 2 } },
         { "test.dta", "DTA/CNT", "\\", 2, { "data\\hello.txt", "data\\data.bin" }, { 0, 1 } },

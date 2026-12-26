@@ -205,7 +205,11 @@ auto RenderRig(const RigScene &scene, const std::vector<RigJointPose> &pose, con
                         bl = p[2];
                     }
                     double shade[3] = {light, light, light};
-                    if (lit)
+                    if (lit && part.FullBright)
+                    {
+                        shade[0] = shade[1] = shade[2] = 1;
+                    }
+                    else if (lit)
                     {
                         SampleLight(*scene.Lightmap, w0 * a.LU + w1 * b.LU + w2 * c.LU, w0 * a.LV + w1 * b.LV + w2 * c.LV, shade);
                         for (double &value : shade)

@@ -59,6 +59,12 @@ void ImageViewer::ShowImage(const QImage &image)
     FitToWindow();
 }
 
+void ImageViewer::ShowFrame(const QImage &image)
+{
+    _image = image;
+    UpdatePixmap();
+}
+
 void ImageViewer::SetZoom(double zoom)
 {
     _autoFit = false; // a zoom chosen by the user (FitToWindow sets the flag again)

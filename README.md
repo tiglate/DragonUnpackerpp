@@ -36,7 +36,7 @@ Dragon UnPACKer++ is free software under the [Mozilla Public License 2.0](LICENS
 
 ## Supported formats
 
-135 formats are handled by the default driver (`driver/`). The list below is by family; the exact extensions are registered in each `driver/cpp/src/formats/*.cpp` (one file per format, listed in `driver/cpp/src/FormatList.inc`).
+157 formats are handled by the default driver (`driver/`). The list below is by family; the exact extensions are registered in each `driver/cpp/src/formats/*.cpp` (one file per format, listed in `driver/cpp/src/FormatList.inc`).
 
 | Family | Formats |
 |---|---|
@@ -48,7 +48,7 @@ Dragon UnPACKer++ is free software under the [Mozilla Public License 2.0](LICENS
 | Descent 3 files inside a HOG | The interface previews and converts the files of Descent 3 (`d3.hog`): `.ogf` images and `.oaf` animations (PNG, with every frame of an animation on one sheet), `.fnt` bitmap fonts (PNG sheet of the glyphs) and `.oof` models (textured 3D viewer with the animation tracks on a slider and the glows and billboards, converted to Wavefront OBJ with one object per subobject), written from the format specification of the Descent 3 repository |
 | Console ROMs | Nintendo NES (`.nes`), Super Nintendo / Super Famicom (`.sfc`, `.smc`), Sega Mega Drive / Genesis (`.bin`, `.md`, `.gen`, `.smd`): the ROM parts and an info text (NES graphics also as tile sheets, the other ROMs are not drawn raw because most keep their art compressed); Nemesis and Kosinski compressed data of Mega Drive ROMs and the Nintendo LZ graphics of Super Nintendo ROMs (Super Mario World, Zelda 3, Super Metroid) and the LZSS of Final Fantasy VI are found and unpacked, the BRR samples of Super Nintendo ROMs and the sampled sound (drums, voices) of Mega Drive ROMs are extracted as WAV; the palettes found in a ROM are listed as `.pal` files and the tile sheets, in grays, take their colors from one of them (entry menu, "Use as palette for previews") |
 
-See the [Silver asset audit](docs/formats/SILVER_AUDIT.md) for the installed corpus and remaining decoding gaps.
+See the [Silver](docs/formats/SILVER_AUDIT.md) and [SiN Gold](docs/formats/SIN_GOLD_AUDIT.md) asset audits for the installed corpora and remaining decoding gaps.
 
 See [`docs/MIGRATION.md`](docs/MIGRATION.md) for the status of the port and [`docs/FORMATS_TO_VALIDATE.md`](docs/FORMATS_TO_VALIDATE.md) for the formats that still need a real file to be checked.
 
@@ -118,6 +118,7 @@ On a machine that is busy (antivirus scanning freshly built programs), the first
 dragonunpacker [archive]
     --open=FILE --folder=a/b --select=NAME      open an archive and select something
     --extract-all=DIR | --extract-selected=DIR   extract and exit (with --quit)
+    --convert-images  --convert-models           with --extract-all: images as PNG, models as glTF
     --theme=system|dark|light  --settings=FILE  appearance and settings file
     --plugin=FILE                               use another driver (or set DUP_PLUGIN)
     --screenshot=FILE.png  --quit               for automated tests

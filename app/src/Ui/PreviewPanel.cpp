@@ -4,7 +4,10 @@
 
 #include "Ui/PreviewPanel.h"
 
+#include "Core/OofExport.h"
+#include "Core/SinBspScene.h"
 #include "Core/SinExport.h"
+#include "Core/PngEncoder.h"
 #include "Ui/ImageViewer.h"
 #include "Ui/MeshViewer.h"
 #include "Ui/RigViewer.h"
@@ -17,10 +20,14 @@
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QMediaPlayer>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMovie>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRawFont>
@@ -33,6 +40,8 @@
 #include <QVBoxLayout>
 #include <QVideoWidget>
 
+#include <map>
+
 namespace Dup::Ui
 {
 namespace
@@ -41,6 +50,74 @@ auto FormatTime(qint64 milliseconds) -> QString
 {
     const qint64 seconds = milliseconds / 1000;
     return QString("%1:%2").arg(seconds / 60).arg(seconds % 60, 2, 10, QChar('0'));
+}
+
+// Generated Requiem glTF files refer to game art slots in material extras.
+// Embed the images already resolved for the viewer and retain every original
+// mesh, skin, animation, accessor, and lightmap in the source document.
+auto EmbedArtTextures(const Core::PreviewResult &result) -> std::string
+{
+    if (!result.Rig || result.ModelDocument.empty() || result.RigTextures.empty())
+        return result.ModelDocument;
+    std::map<int, const Core::DecodedImage *> pictures;
+    for (std::size_t i = 0; i < result.Rig->Parts.size() && i < result.RigTextures.size(); ++i)
+        if (result.Rig->Parts[i].ArtSlot >= 0 && result.RigTextures[i])
+            pictures.emplace(result.Rig->Parts[i].ArtSlot, result.RigTextures[i].get());
+    if (pictures.empty())
+        return result.ModelDocument;
+
+    auto root = QJsonDocument::fromJson(QByteArray::fromStdString(result.ModelDocument)).object();
+    if (root.isEmpty())
+        return result.ModelDocument;
+    auto materials = root["materials"].toArray();
+    auto images = root["images"].toArray();
+    auto textures = root["textures"].toArray();
+    std::map<int, qsizetype> textureIndices;
+    bool changed = false;
+    for (qsizetype i = 0; i < materials.size(); ++i)
+    {
+        auto material = materials[i].toObject();
+        const auto extras = material["extras"].toObject();
+        const auto slot = extras["artSlot"].toInt(-1);
+        const auto picture = pictures.find(slot);
+        if (picture == pictures.end())
+            continue;
+        const auto &image = *picture->second;
+        if (image.Width == 0 || image.Height == 0)
+            continue;
+        auto pbr = material["pbrMetallicRoughness"].toObject();
+        if (pbr.contains("baseColorTexture"))
+            continue;
+        if (!textureIndices.contains(slot))
+        {
+            const auto png = Core::EncodePng(image);
+            if (!png)
+                continue;
+            const auto encoded = QByteArray(reinterpret_cast<const char *>(png->data()), static_cast<qsizetype>(png->size())).toBase64();
+            const auto imageIndex = images.size();
+            images.append(QJsonObject{{"uri", QStringLiteral("data:image/png;base64,") + QString::fromLatin1(encoded)}});
+            textureIndices.emplace(slot, textures.size());
+            textures.append(QJsonObject{{"source", imageIndex}});
+        }
+        const double uvSize = extras["uvSize"].toDouble(1);
+        QJsonObject info{{"index", textureIndices.at(slot)}};
+        info["extensions"] = QJsonObject{{"KHR_texture_transform", QJsonObject{
+            {"scale", QJsonArray{uvSize / image.Width, uvSize / image.Height}}}}};
+        pbr["baseColorTexture"] = info;
+        material["pbrMetallicRoughness"] = pbr;
+        materials[i] = material;
+        changed = true;
+    }
+    if (!changed)
+        return result.ModelDocument;
+    root["materials"] = materials;
+    root["images"] = images;
+    root["textures"] = textures;
+    auto extensions = root["extensionsUsed"].toArray();
+    if (!extensions.contains(QStringLiteral("KHR_texture_transform")))
+        extensions.append(QStringLiteral("KHR_texture_transform"));
+    root["extensionsUsed"] = extensions;
+    return QJsonDocument(root).toJson(QJsonDocument::Compact).toStdString();
 }
 } // namespace
 
@@ -64,8 +141,8 @@ PreviewPanel::PreviewPanel(QWidget *parent)
     _export->setText(tr("Export"));
     _export->setPopupMode(QToolButton::InstantPopup);
     auto *exportMenu = new QMenu(_export);
-    _exportObj = exportMenu->addAction(tr("Current pose as OBJ…"), this, [this] { ExportSinModel(false); });
-    _exportGltf = exportMenu->addAction(tr("Animation as glTF…"), this, [this] { ExportSinModel(true); });
+    _exportObj = exportMenu->addAction(tr("Current pose as OBJ…"), this, [this] { ExportModel(false); });
+    _exportGltf = exportMenu->addAction(tr("Animation as glTF…"), this, [this] { ExportModel(true); });
     _exportDemo = exportMenu->addAction(tr("Demo report as JSON…"), this, &PreviewPanel::ExportDemoReport);
     _exportResource = exportMenu->addAction(tr("Resource report as JSON…"), this, &PreviewPanel::ExportResourceReport);
     _exportEntities = exportMenu->addAction(tr("Map entities as ENT…"), this, &PreviewPanel::ExportMapEntities);
@@ -182,6 +259,7 @@ PreviewPanel::PreviewPanel(QWidget *parent)
 PreviewPanel::~PreviewPanel()
 {
     StopMedia();
+    StopMovie();
     UnloadFont();
 }
 
@@ -202,6 +280,29 @@ void PreviewPanel::UpdateFontSample()
         if (_pages->currentWidget() == _fontPage)
             emit DescriptionChanged(_description);
     }
+}
+
+void PreviewPanel::StopMovie()
+{
+    _movie.reset();
+    _movieBuffer.reset();
+    _movieBytes.clear();
+}
+
+void PreviewPanel::StartMovie(const Core::PreviewResult &result)
+{
+    _movieBytes = QByteArray(reinterpret_cast<const char *>(result.Bytes.data()), static_cast<qsizetype>(result.Bytes.size()));
+    _movieBuffer = std::make_unique<QBuffer>(&_movieBytes);
+    _movieBuffer->open(QIODevice::ReadOnly);
+    _movie = std::make_unique<QMovie>(_movieBuffer.get(), QByteArray::fromStdString(result.Extension));
+    if (_movie->frameCount() < 2)
+    {
+        StopMovie();
+        return;
+    }
+    connect(_movie.get(), &QMovie::frameChanged, this, [this](int) { _image->ShowFrame(_movie->currentImage()); });
+    _description += tr(", %1 frames").arg(_movie->frameCount());
+    _movie->start();
 }
 
 void PreviewPanel::UnloadFont()
@@ -235,8 +336,9 @@ void PreviewPanel::StopMedia()
 void PreviewPanel::ShowMessage(const QString &text)
 {
     StopMedia();
+    StopMovie();
     UnloadFont();
-    _sinScene.reset();
+    ClearModelExport();
     _demoReport.clear();
     ClearResourceReport();
     _export->hide();
@@ -247,17 +349,42 @@ void PreviewPanel::ShowMessage(const QString &text)
     emit DescriptionChanged(_description);
 }
 
-void PreviewPanel::ExportSinModel(bool animated)
+void PreviewPanel::ClearModelExport()
 {
+    _sinScene.reset();
+    _exportMesh.reset();
+    _exportOof.reset();
+    _exportMap.reset();
+    _modelDocument.clear();
+    _modelDocumentExtension.clear();
+    _exportObj->setVisible(false);
+    _exportGltf->setVisible(false);
+}
+
+void PreviewPanel::ExportModel(bool gltf)
+{
+    const auto extension = gltf ? QStringLiteral("gltf") : QStringLiteral("obj");
+    const auto filter = gltf ? QStringLiteral("glTF (*.gltf)") : QStringLiteral("OBJ (*.obj)");
+    // Snapshot the selected entry before showing the modal save dialog.
     const auto scene = _sinScene;
-    if (!scene)
-        return;
+    const auto mesh = _exportMesh;
+    const auto oof = _exportOof;
+    const auto map = _exportMap;
+    const auto document = _modelDocumentExtension == extension.toStdString() ? _modelDocument : std::string{};
     const auto seconds = _rig->GetPlaybackSeconds();
-    const auto extension = animated ? QStringLiteral("gltf") : QStringLiteral("obj");
-    const auto filter = animated ? QStringLiteral("glTF (*.gltf)") : QStringLiteral("OBJ (*.obj)");
     const auto path = ChooseExportPath(_sinName, extension, filter);
-    if (!path.isEmpty())
-        WriteExport(path, animated ? Core::ExportSinGltf(*scene) : Core::ExportSinObj(*scene, seconds));
+    if (path.isEmpty())
+        return;
+    if (!document.empty())
+        WriteExport(path, document);
+    else if (map && gltf)
+        WriteExport(path, Core::ExportSinBspGltf(*map));
+    else if (scene)
+        WriteExport(path, gltf ? Core::ExportSinGltf(*scene) : Core::ExportSinObj(*scene, seconds));
+    else if (mesh)
+        WriteExport(path, Core::ExportMesh(*mesh, gltf));
+    else if (oof && oof->Model)
+        WriteExport(path, gltf ? Core::ExportOofGltf(*oof) : Core::ExportOofObj(*oof->Model));
 }
 
 void PreviewPanel::ExportDemoReport()
@@ -336,8 +463,9 @@ void PreviewPanel::ShowMedia(const Core::PreviewResult &result)
 
 void PreviewPanel::ShowResult(const Core::PreviewResult &result)
 {
+    StopMovie();
     UnloadFont();
-    _sinScene.reset();
+    ClearModelExport();
     _demoReport.clear();
     ClearResourceReport();
     _export->hide();
@@ -361,6 +489,8 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
             _image->ShowImage(image);
             _pages->setCurrentWidget(_imagePage);
             _description = tr("Image %1 x %2").arg(image.width()).arg(image.height());
+            if (result.Extension == "gif" || result.Extension == "webp")
+                StartMovie(result);
         }
         else
         {
@@ -404,15 +534,6 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
     case Core::PreviewKind::RIG:
         StopMedia();
         _rig->SetScene(result.Rig, result.RigTextures);
-        if (!result.ModelName.empty())
-        {
-            _sinScene = result.Rig;
-            _sinName = QFileInfo(QString::fromStdString(result.ModelName)).fileName();
-            _exportObj->setVisible(true);
-            _exportGltf->setVisible(true);
-            _exportDemo->setVisible(false);
-            _export->show();
-        }
         if (_modelAnimation)
         {
             _rig->SelectAnimation(*_modelAnimation);
@@ -477,6 +598,36 @@ void PreviewPanel::ShowResult(const Core::PreviewResult &result)
             _details->setText(tr("Details"));
             _details->show();
         }
+    }
+    if (!result.ModelName.empty())
+    {
+        _sinName = QFileInfo(QString::fromStdString(result.ModelName)).fileName();
+        _modelDocument = result.Kind == Core::PreviewKind::RIG ? EmbedArtTextures(result) : result.ModelDocument;
+        if (result.Kind == Core::PreviewKind::MESH)
+        {
+            _exportMesh = result.Geometry;
+            if (!_modelDocument.empty())
+                _modelDocumentExtension = "obj";
+        }
+        else if (result.Kind == Core::PreviewKind::MODEL)
+            _exportOof = result.Scene;
+        else if (result.Kind == Core::PreviewKind::RIG)
+        {
+            _exportMap = result.Map;
+            if (_modelDocument.empty())
+                _sinScene = result.Rig;
+            else
+                _modelDocumentExtension = "gltf";
+        }
+        const bool obj = _sinScene || _exportMesh || _exportOof;
+        const bool gltf = _sinScene || _exportOof || (_exportMesh && _modelDocument.empty()) || _modelDocumentExtension == "gltf";
+        const bool animated = _sinScene && !_sinScene->VertexFrames.empty();
+        _exportObj->setText(animated ? tr("Current pose as OBJ…") : tr("Model as OBJ…"));
+        _exportGltf->setText(animated ? tr("Animation as glTF…") : tr("Model as glTF…"));
+        _exportObj->setVisible(obj);
+        _exportGltf->setVisible(gltf);
+        _exportDemo->setVisible(false);
+        _export->setVisible(obj || gltf || !result.ResourceReport.empty());
     }
     if (result.Message.empty())
     {

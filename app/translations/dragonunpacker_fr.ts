@@ -4,7 +4,7 @@
 <context>
     <name>Dup::Ui</name>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1430" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1510" />
         <source>Too much to drag out (%1 files): use Extract</source>
         <translation>Trop de fichiers à glisser (%1) : utilisez Extraire</translation>
     </message>
@@ -164,285 +164,285 @@
         <translation>Options MP3 / AAC...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="72" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="73" />
         <source>Start the scan as soon as this window opens on a file</source>
         <translation>Lancer l'analyse dès que cette fenêtre s'ouvre sur un fichier</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="73" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="74" />
         <source>Open the files found as soon as the scan ends</source>
         <translation>Ouvrir les fichiers trouvés dès la fin de l'analyse</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="74" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="75" />
         <source>Name the files with this template:</source>
         <translation>Nommer les fichiers avec ce modèle :</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="75" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="76" />
         <source>Put the files in the folders Audio, Video, Image and Unknown</source>
         <translation>Placer les fichiers dans les dossiers Audio, Vidéo, Image et Inconnu</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="76" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="77" />
         <source>Save an HRF file (to open the finds again without scanning)</source>
         <translation>Enregistrer un fichier HRF (pour rouvrir les résultats sans réanalyser)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="77" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="78" />
         <source>Add information:</source>
         <translation>Ajouter des informations :</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="78" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="79" />
         <source>Do not store the program and its version (version 3)</source>
         <translation>Ne pas enregistrer le programme et sa version (version 3)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="79" />
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="357" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="80" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="369" />
         <source>Scan</source>
         <translation>Analyser</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="79" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="80" />
         <source>Open the files found</source>
         <translation>Ouvrir les fichiers trouvés</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="82" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="83" />
         <source>HyperRipper</source>
         <translation>HyperRipper</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="88" />
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="142" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="91" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="145" />
         <source>Browse...</source>
         <translation>Parcourir...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="108" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="111" />
         <source>All</source>
         <translation>Tous</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="108" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="111" />
         <source>Images</source>
         <translation>Images</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="108" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="111" />
         <source>Videos</source>
         <translation>Vidéos</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="108" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="111" />
         <source>Audio</source>
         <translation>Audio</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="119" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="122" />
         <source>Formats</source>
         <translation>Formats</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="128" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="131" />
         <source>%f name of the scanned file, %x its extension, %o offset, %h offset in hexadecimal, %s size, %l size in hexadecimal, %n number of the find. The default is %f_%x-%n.</source>
         <translation>%f nom du fichier analysé, %x son extension, %o décalage, %h décalage en hexadécimal, %s taille, %l taille en hexadécimal, %n numéro du résultat. La valeur par défaut est %f_%x-%n.</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="135" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="138" />
         <source>Names</source>
         <translation>Noms</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="145" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="148" />
         <source>File</source>
         <translation>Fichier</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="146" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="149" />
         <source>Version 3.0 (64 bits offsets, long names)</source>
         <translation>Version 3.0 (décalages 64 bits, noms longs)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="147" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="150" />
         <source>Version 2 (names of 63 characters)</source>
         <translation>Version 2 (noms de 63 caractères)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="148" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="151" />
         <source>Version 1 (names of 31 characters)</source>
         <translation>Version 1 (noms de 31 caractères)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="149" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="152" />
         <source>Format</source>
         <translation>Format</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="151" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="154" />
         <source>Title</source>
         <translation>Titre</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="152" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="155" />
         <source>Author</source>
         <translation>Auteur</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="153" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="156" />
         <source>URL</source>
         <translation>URL</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="162" />
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="208" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="165" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="217" />
         <source>HRF file</source>
         <translation>Fichier HRF</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="169" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="172" />
         <source> bytes</source>
         <translation> octets</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="170" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="173" />
         <source>Ignore finds smaller than</source>
         <translation>Ignorer les résultats plus petits que</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="173" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="176" />
         <source> KiB</source>
         <translation> KiB</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="174" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="177" />
         <source>What is read from the file at once: only the speed changes, not the finds</source>
         <translation>Ce qui est lu du fichier en une fois : seule la vitesse change, pas les résultats</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="175" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="178" />
         <source>Read buffer</source>
         <translation>Tampon de lecture</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="178" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="183" />
         <source>Options</source>
         <translation>Options</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="191" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="200" />
         <source>Close</source>
         <translation>Fermer</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="208" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="217" />
         <source>HyperRipper files (*.hrf)</source>
         <translation>Fichiers HyperRipper (*.hrf)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="304" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="313" />
         <source>File to scan</source>
         <translation>Fichier à analyser</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="357" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="369" />
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="395" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="410" />
         <source>Select at least one type</source>
         <translation>Sélectionnez au moins un type</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="415" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="430" />
         <source>Speed %1/s    Scanned %2    Left %3    Elapsed %4    Remaining %5</source>
         <translation>Vitesse %1/s    Analysé %2    Reste %3    Écoulé %4    Restant %5</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="442" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="458" />
         <source>Scanning: %1 of %2</source>
         <translation>Analyse : %1 sur %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="449" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="465" />
         <source>Cannot scan: %1</source>
         <translation>Impossible d'analyser : %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="454" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="470" />
         <source>Cancelled</source>
         <translation>Annulé</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="478" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="524" />
         <source>, but the HRF file was not saved: %1</source>
         <translation>, mais le fichier HRF n'a pas été enregistré : %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="481" />
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="527" />
         <source>%1 files found</source>
         <translation>%1 fichiers trouvés</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="86"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="86" />
         <source>Opens known archives and searches for embedded images, sounds and other assets. Format choices apply to signature matches.</source>
         <translation>Ouvre les archives reconnues et recherche les images, sons et autres ressources intégrées. Le choix des formats s’applique aux correspondances de signatures.</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="72"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="72" />
         <source>Scan inside matches</source>
         <translation>Analyser à l’intérieur des correspondances</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="73"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="73" />
         <source>Deep scan (try gzip and zlib streams)</source>
         <translation>Analyse approfondie (essayer les flux gzip et zlib)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="171"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="171" />
         <source>Automatic</source>
         <translation>Automatique</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="454"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="457" />
         <source>Checking decoded content…</source>
         <translation>Vérification du contenu décodé…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="472"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="475" />
         <source>%1 signature matches tested · %2 rejected · %3 below minimum</source>
         <translation>%1 correspondances vérifiées · %2 rejetées · %3 sous le minimum</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="476"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="479" />
         <source>Archive driver opened %1</source>
         <translation>Le pilote d’archives a ouvert %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="480"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="487" />
         <source>%1 streams decoded · %2 decode failures · %3 scan limits reached</source>
         <translation>%1 flux décodés · %2 échecs de décodage · %3 limites d’analyse atteintes</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="508"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="515" />
         <source> · %1 byte ranges saved to %2</source>
         <translation> · %1 plages d’octets enregistrées dans %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="512"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="519" />
         <source> · HRF requires byte ranges in the original file</source>
         <translation> · HRF exige des plages d’octets dans le fichier d’origine</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="531"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="538" />
         <source>No supported signatures found</source>
         <translation>Aucune signature prise en charge trouvée</translation>
     </message>
     <message>
-        <location filename="../src/Ui/HyperRipperDialog.cpp" line="531"/>
+        <location filename="../src/Ui/HyperRipperDialog.cpp" line="538" />
         <source>No assets passed validation</source>
         <translation>Aucune ressource n’a passé la validation</translation>
     </message>
@@ -591,89 +591,89 @@ Auteur : %2</translation>
 <context>
     <name>Dup::Ui::MainWindow</name>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="131" />
+        <location filename="../src/Ui/MainWindow.cpp" line="156" />
         <source>Filter by name (Ctrl+F)</source>
         <translation>Filtrer par nom (Ctrl+F)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="137" />
+        <location filename="../src/Ui/MainWindow.cpp" line="162" />
         <source>Whole archive</source>
         <translation>Toute l'archive</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="138" />
+        <location filename="../src/Ui/MainWindow.cpp" line="163" />
         <source>Search in every folder (Ctrl+Shift+F)</source>
         <translation>Rechercher dans tous les dossiers (Ctrl+Maj+F)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="143" />
+        <location filename="../src/Ui/MainWindow.cpp" line="168" />
         <source>Show only the files of one type (the extension)</source>
         <translation>Afficher seulement les fichiers d'un type (l'extension)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="153" />
-        <location filename="../src/Ui/MainWindow.cpp" line="174" />
-        <location filename="../src/Ui/MainWindow.cpp" line="866" />
+        <location filename="../src/Ui/MainWindow.cpp" line="178" />
+        <location filename="../src/Ui/MainWindow.cpp" line="199" />
+        <location filename="../src/Ui/MainWindow.cpp" line="923" />
         <source>%1 entries</source>
         <translation>%1 entrées</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="209" />
+        <location filename="../src/Ui/MainWindow.cpp" line="234" />
         <source>Thumbnail size</source>
         <translation>Taille des miniatures</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1246" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1312" />
         <source>Extract selected...</source>
         <translation>Extraire la sélection...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1266" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1333" />
         <source>Extract all...</source>
         <translation>Tout extraire...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1247" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1313" />
         <source>Extract selected, images as PNG...</source>
         <translation>Extraire la sélection, images en PNG...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1259" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1326" />
         <source>Use as palette for previews</source>
         <translation>Utiliser comme palette pour les aperçus</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1263" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1330" />
         <source>Show the pictures in their own colors</source>
         <translation>Afficher les images avec leurs propres couleurs</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="256" />
+        <location filename="../src/Ui/MainWindow.cpp" line="281" />
         <source>Extract this folder...</source>
         <translation>Extraire ce dossier...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="287" />
+        <location filename="../src/Ui/MainWindow.cpp" line="314" />
         <source>Detected: %1 (%2%)</source>
         <translation>Détecté : %1 (%2 %)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="291" />
+        <location filename="../src/Ui/MainWindow.cpp" line="318" />
         <source>Detected: %1</source>
         <translation>Détecté : %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="298" />
+        <location filename="../src/Ui/MainWindow.cpp" line="325" />
         <source>Driver: %1 (%2 formats)</source>
         <translation>Pilote : %1 (%2 formats)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="302" />
+        <location filename="../src/Ui/MainWindow.cpp" line="329" />
         <source>Driver</source>
         <translation>Pilote</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="303" />
+        <location filename="../src/Ui/MainWindow.cpp" line="330" />
         <source>Cannot load the driver:
 %1
 %2</source>
@@ -682,153 +682,163 @@ Auteur : %2</translation>
 %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="317" />
+        <location filename="../src/Ui/MainWindow.cpp" line="344" />
         <source>&amp;File</source>
         <translation>Fichier</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="318" />
+        <location filename="../src/Ui/MainWindow.cpp" line="345" />
         <source>&amp;Open...</source>
         <translation>Ouvrir...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="320" />
+        <location filename="../src/Ui/MainWindow.cpp" line="347" />
         <source>Open &amp;recent</source>
         <translation>Ouvrir un fichier récent</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="323" />
+        <location filename="../src/Ui/MainWindow.cpp" line="350" />
         <source>&amp;Extract selected...</source>
         <translation>Extraire la sélection...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="325" />
+        <location filename="../src/Ui/MainWindow.cpp" line="352" />
         <source>Extract &amp;all...</source>
         <translation>Tout extraire...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="327" />
+        <location filename="../src/Ui/MainWindow.cpp" line="354" />
         <source>Extract selected, images as &amp;PNG...</source>
         <translation>Extraire la sélection, images en PNG...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="328" />
+        <location filename="../src/Ui/MainWindow.cpp" line="355" />
         <source>Extract all, images as P&amp;NG...</source>
         <translation>Tout extraire, images en PNG...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="329" />
-        <location filename="../src/Ui/MainWindow.cpp" line="1248" />
+        <location filename="../src/Ui/MainWindow.cpp" line="356" />
+        <source>Extract selected, models as &amp;glTF...</source>
+        <translation>Extraire la sélection, modèles en glTF...</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="357" />
+        <source>Extract all, models as gl&amp;TF...</source>
+        <translation>Tout extraire, modèles en glTF...</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="358" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1315" />
         <source>Extract selected, converted with...</source>
         <translation>Extraire la sélection, convertie avec...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="330" />
+        <location filename="../src/Ui/MainWindow.cpp" line="359" />
         <source>Extract all, converted with...</source>
         <translation>Tout extraire, converti avec...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="333" />
+        <location filename="../src/Ui/MainWindow.cpp" line="362" />
         <source>Create a li&amp;st from a template...</source>
         <translation>Créer une liste à partir d'un modèle...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="335" />
+        <location filename="../src/Ui/MainWindow.cpp" line="364" />
         <source>Export the &amp;list of entries...</source>
         <translation>Exporter la liste des entrées...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="340" />
+        <location filename="../src/Ui/MainWindow.cpp" line="367" />
         <source>&amp;Quit</source>
         <translation>Quitter</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="343" />
+        <location filename="../src/Ui/MainWindow.cpp" line="370" />
         <source>&amp;View</source>
         <translation>Affichage</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="344" />
+        <location filename="../src/Ui/MainWindow.cpp" line="371" />
         <source>Include &amp;subfolders</source>
         <translation>Inclure les sous-dossiers</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="352" />
+        <location filename="../src/Ui/MainWindow.cpp" line="379" />
         <source>&amp;Details</source>
         <translation>Détails</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="353" />
+        <location filename="../src/Ui/MainWindow.cpp" line="380" />
         <source>&amp;Thumbnails</source>
         <translation>Miniatures</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="366" />
+        <location filename="../src/Ui/MainWindow.cpp" line="393" />
         <source>&amp;Back</source>
         <translation>Précédent</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="368" />
+        <location filename="../src/Ui/MainWindow.cpp" line="395" />
         <source>&amp;Forward</source>
         <translation>Suivant</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="370" />
+        <location filename="../src/Ui/MainWindow.cpp" line="397" />
         <source>&amp;Up one folder</source>
         <translation>Dossier parent</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="374" />
+        <location filename="../src/Ui/MainWindow.cpp" line="401" />
         <source>&amp;Theme</source>
         <translation>Thème</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="376" />
+        <location filename="../src/Ui/MainWindow.cpp" line="403" />
         <source>&amp;Dark</source>
         <translation>Sombre</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="376" />
+        <location filename="../src/Ui/MainWindow.cpp" line="403" />
         <source>&amp;System</source>
         <translation>Système</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="377" />
+        <location filename="../src/Ui/MainWindow.cpp" line="404" />
         <source>&amp;Light</source>
         <translation>Clair</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="391" />
+        <location filename="../src/Ui/MainWindow.cpp" line="418" />
         <source>&amp;Tools</source>
         <translation>Outils</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="392" />
+        <location filename="../src/Ui/MainWindow.cpp" line="419" />
         <source>&amp;HyperRipper...</source>
         <translation>HyperRipper...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="393" />
+        <location filename="../src/Ui/MainWindow.cpp" line="420" />
         <source>&amp;Identify the file types</source>
         <translation>Identifier les types de fichier</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="397" />
+        <location filename="../src/Ui/MainWindow.cpp" line="424" />
         <source>&amp;Options...</source>
         <translation>Options...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="403" />
+        <location filename="../src/Ui/MainWindow.cpp" line="430" />
         <source>&amp;Help</source>
         <translation>Aide</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="404" />
+        <location filename="../src/Ui/MainWindow.cpp" line="431" />
         <source>&amp;3D viewer controls...</source>
         <translation>Commandes de la visionneuse 3D...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="405" />
+        <location filename="../src/Ui/MainWindow.cpp" line="432" />
         <source>&amp;About</source>
         <translation>À propos</translation>
     </message>
@@ -851,318 +861,334 @@ Pilote : %1, %2 formats
         <translation>À propos</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="421" />
+        <location filename="../src/Ui/MainWindow.cpp" line="449" />
         <source>Main</source>
         <translation>Principal</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="469" />
+        <location filename="../src/Ui/MainWindow.cpp" line="507" />
         <source>Hierarchy</source>
         <translation>Hiérarchie</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="470" />
+        <location filename="../src/Ui/MainWindow.cpp" line="508" />
         <source>Viewer</source>
         <translation>Visionneuse</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="471" />
+        <location filename="../src/Ui/MainWindow.cpp" line="510" />
         <source>Inspector</source>
         <translation>Inspecteur</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="472" />
+        <location filename="../src/Ui/MainWindow.cpp" line="511" />
         <source>Console</source>
         <translation>Console</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="473" />
+        <location filename="../src/Ui/MainWindow.cpp" line="512" />
         <source>Jobs</source>
         <translation>Tâches</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="485" />
+        <location filename="../src/Ui/MainWindow.cpp" line="523" />
         <source>&amp;Workspace</source>
         <translation>Espace de travail</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="486" />
+        <location filename="../src/Ui/MainWindow.cpp" line="524" />
         <source>&amp;Default</source>
         <translation>Par défaut</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="487" />
+        <location filename="../src/Ui/MainWindow.cpp" line="525" />
         <source>&amp;Browse (folders and entries)</source>
         <translation>Parcourir (dossiers et entrées)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="488" />
+        <location filename="../src/Ui/MainWindow.cpp" line="526" />
         <source>&amp;Preview (entries, viewer, inspector)</source>
         <translation>Aperçu (entrées, visionneuse, inspecteur)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="491" />
+        <location filename="../src/Ui/MainWindow.cpp" line="527" />
         <source>&amp;Reset Layout</source>
         <translation>Réinitialiser la disposition</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="496" />
+        <location filename="../src/Ui/MainWindow.cpp" line="532" />
         <source>&amp;Dock Panels</source>
         <translation>Ancrer les panneaux</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="549" />
+        <location filename="../src/Ui/MainWindow.cpp" line="545" />
         <source>Dock Viewer</source>
         <translation>Ancrer la visionneuse</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="518" />
+        <location filename="../src/Ui/MainWindow.cpp" line="574" />
         <source>All supported formats (%1)</source>
         <translation>Tous les formats pris en charge (%1)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="519" />
+        <location filename="../src/Ui/MainWindow.cpp" line="575" />
         <source>HyperRipper files (*.hrf)</source>
         <translation>Fichiers HyperRipper (*.hrf)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="519" />
-        <location filename="../src/Ui/MainWindow.cpp" line="1646" />
+        <location filename="../src/Ui/MainWindow.cpp" line="575" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1726" />
         <source>All files (*)</source>
         <translation>Tous les fichiers (*)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="563" />
+        <location filename="../src/Ui/MainWindow.cpp" line="620" />
         <source>Cannot scan %1: %2</source>
         <translation>Impossible d'analyser %1 : %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="576" />
+        <location filename="../src/Ui/MainWindow.cpp" line="633" />
         <source>Where is %1?</source>
         <translation>Où se trouve %1 ?</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="586" />
+        <location filename="../src/Ui/MainWindow.cpp" line="643" />
         <source>%1 is not the file the HRF file was made for (%2 bytes instead of %3)</source>
         <translation>%1 n'est pas le fichier pour lequel le fichier HRF a été créé (%2 octets au lieu de %3)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="595" />
+        <location filename="../src/Ui/MainWindow.cpp" line="652" />
         <source>The HRF file is damaged: %1 is outside of the file</source>
         <translation>Le fichier HRF est endommagé : %1 est en dehors du fichier</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="615" />
-        <location filename="../src/Ui/MainWindow.cpp" line="706" />
+        <location filename="../src/Ui/MainWindow.cpp" line="672" />
+        <location filename="../src/Ui/MainWindow.cpp" line="763" />
         <source>Cannot open %1: %2</source>
         <translation>Impossible d'ouvrir %1 : %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="632" />
+        <location filename="../src/Ui/MainWindow.cpp" line="689" />
         <source>&amp;Clear list</source>
         <translation>Effacer la liste</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="641" />
+        <location filename="../src/Ui/MainWindow.cpp" line="698" />
         <source>Open archive</source>
         <translation>Ouvrir une archive</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="660" />
+        <location filename="../src/Ui/MainWindow.cpp" line="717" />
         <source>Select an entry to preview it</source>
         <translation>Sélectionnez une entrée pour l'afficher</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="702" />
+        <location filename="../src/Ui/MainWindow.cpp" line="759" />
         <source>Open</source>
         <translation>Ouvrir</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="702" />
+        <location filename="../src/Ui/MainWindow.cpp" line="759" />
         <source>Cannot open %1:
 %2</source>
         <translation>Impossible d'ouvrir %1 :
 %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="797" />
+        <location filename="../src/Ui/MainWindow.cpp" line="854" />
         <source>All types</source>
         <translation>Tous les types</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="800" />
+        <location filename="../src/Ui/MainWindow.cpp" line="857" />
         <source>(no extension)</source>
         <translation>(sans extension)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1062" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1119" />
         <source>Name:    %1
 </source>
         <translation>Nom :     %1
 </translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1064" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1121" />
         <source>Path:    %1
 </source>
         <translation>Chemin :  %1
 </translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1065" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1122" />
         <source>Size:    %1 (%2 bytes)
 </source>
         <translation>Taille :  %1 (%2 octets)
 </translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1066" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1123" />
         <source>Offset:  %1
 </source>
         <translation>Décalage : %1
 </translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1067" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1124" />
         <source>Format:  %1
 </source>
         <translation>Format :  %1
 </translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1090" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1147" />
         <source>Previews use the palette %1</source>
         <translation>Les aperçus utilisent la palette %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1168" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1223" />
         <source>File exists</source>
         <translation>Le fichier existe</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1169" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1224" />
         <source>The file already exists:
 %1</source>
         <translation>Le fichier existe déjà :
 %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1170" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1225" />
         <source>Overwrite</source>
         <translation>Remplacer</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1171" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1226" />
         <source>Overwrite all</source>
         <translation>Tout remplacer</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1172" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1227" />
         <source>Skip</source>
         <translation>Ignorer</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1173" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1228" />
         <source>Skip all</source>
         <translation>Tout ignorer</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1174" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1229" />
         <source>Cancel</source>
         <translation>Annuler</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1200" />
-        <location filename="../src/Ui/MainWindow.cpp" line="1211" />
-        <location filename="../src/Ui/MainWindow.cpp" line="1370" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1255" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1266" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1277" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1439" />
         <source>Nothing is selected</source>
         <translation>Rien n'est sélectionné</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1203" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1258" />
         <source>Extract the selection to</source>
         <translation>Extraire la sélection vers</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1214" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1269" />
         <source>Extract the selection (images as PNG) to</source>
         <translation>Extraire la sélection (images en PNG) vers</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1351" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1280" />
+        <source>Extract the selection (models as glTF) to</source>
+        <translation>Extraire la sélection (modèles en glTF) vers</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="1314" />
+        <source>Extract selected, models as glTF...</source>
+        <translation>Extraire la sélection, modèles en glTF...</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="1420" />
         <source>%1 (to .%2)</source>
         <translation>%1 (vers .%2)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1373" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1442" />
         <source>Extract (converted with %1) to</source>
         <translation>Extraire (converti avec %1) vers</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1378" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1447" />
         <source>No tool: put .ini files in %1</source>
         <translation>Aucun outil : placez des fichiers .ini dans %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1391" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1460" />
         <source>Extract everything (images as PNG) to</source>
         <translation>Tout extraire (images en PNG) vers</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1581" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1471" />
+        <source>Extract everything (models as glTF) to</source>
+        <translation>Tout extraire (modèles en glTF) vers</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/MainWindow.cpp" line="1661" />
         <source>Identifying the file types: %1 of %2</source>
         <translation>Identification des types de fichier : %1 sur %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1594" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1674" />
         <source>%1 file types identified: %2</source>
         <translation>%1 types de fichier identifiés : %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1647" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1727" />
         <source>Save the list to...</source>
         <translation>Enregistrer la liste dans...</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1713" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1793" />
         <source>CSV (*.csv);;JSON (*.json);;Text (*.txt)</source>
         <translation>CSV (*.csv);;JSON (*.json);;Texte (*.txt)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1714" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1794" />
         <source>Export the list of entries</source>
         <translation>Exporter la liste des entrées</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1661" />
-        <location filename="../src/Ui/MainWindow.cpp" line="1730" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1741" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1810" />
         <source>Export</source>
         <translation>Exporter</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="410" />
+        <location filename="../src/Ui/MainWindow.cpp" line="437" />
         <source>&lt;p&gt;%1: %2 formats&lt;br&gt;&lt;small&gt;%3&lt;/small&gt;&lt;/p&gt;</source>
         <translation>&lt;p&gt;%1 : %2 formats&lt;br&gt;&lt;small&gt;%3&lt;/small&gt;&lt;/p&gt;</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1661" />
-        <location filename="../src/Ui/MainWindow.cpp" line="1730" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1741" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1810" />
         <source>Cannot write %1</source>
         <translation>Impossible d'écrire %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1675" />
-        <location filename="../src/Ui/MainWindow.cpp" line="1733" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1755" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1813" />
         <source>%1 entries written to %2</source>
         <translation>%1 entrées écrites dans %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1744" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1824" />
         <source>Extract everything to</source>
         <translation>Tout extraire vers</translation>
     </message>
     <message>
-        <location filename="../src/Ui/MainWindow.cpp" line="1755" />
+        <location filename="../src/Ui/MainWindow.cpp" line="1835" />
         <source>Extract the folder to</source>
         <translation>Extraire le dossier vers</translation>
     </message>
@@ -1176,6 +1202,7 @@ Pilote : %1, %2 formats
     </message>
     <message>
         <location filename="../src/Ui/MeshViewer.cpp" line="76" />
+        <location filename="../src/Ui/RigViewer.cpp" line="310" />
         <source>Mesh: %1 vertices, %2 triangles</source>
         <translation>Maillage : %1 sommets, %2 triangles</translation>
     </message>
@@ -1469,167 +1496,184 @@ Pilote : %1, %2 formats
 <context>
     <name>Dup::Ui::PreviewPanel</name>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="38" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="107" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="127" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="242" />
         <source>Play</source>
         <translation>Lire</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="70" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="147" />
         <source>Resource report as JSON…</source>
         <translation>Rapport de la ressource en JSON…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="71" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="148" />
         <source>Map entities as ENT…</source>
         <translation>Entités de la carte en ENT…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="158" />
         <source>Preview</source>
         <translation>Aperçu</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="477" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="158" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="598" />
         <source>Details</source>
         <translation>Détails</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="81" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="214" />
         <source>Zoom out (Ctrl+wheel down, -)</source>
         <translation>Zoom arrière (Ctrl+molette vers le bas, -)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="82" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="215" />
         <source>Zoom in (Ctrl+wheel up, +)</source>
         <translation>Zoom avant (Ctrl+molette vers le haut, +)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="83" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="216" />
         <source>Actual size (0)</source>
         <translation>Taille réelle (0)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="84" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="217" />
         <source>Fit</source>
         <translation>Ajuster</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="84" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="217" />
         <source>Fit to the panel (F)</source>
         <translation>Ajuster au panneau (F)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="107" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="242" />
         <source>Pause</source>
         <translation>Pause</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="115" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="250" />
         <source>%1 / %2</source>
         <translation>%1 / %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="119" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="254" />
         <source>Cannot play this sound: %1</source>
         <translation>Impossible de lire ce son : %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="121" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="256" />
         <source>Select an entry to preview it</source>
         <translation>Sélectionnez une entrée pour l'afficher</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="165" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="304" />
+        <source>, %1 frames</source>
+        <translation>, %1 images</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="460" />
         <source>Sound (%1, %2)</source>
         <translation>Son (%1, %2)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="180" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="190" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="481" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="491" />
         <source>Image %1 x %2</source>
         <translation>Image %1 x %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="194" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="497" />
         <source>Cannot decode the image</source>
         <translation>Impossible de décoder l'image</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="233" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="552" />
         <source>Text</source>
         <translation>Texte</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="239" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="567" />
         <source>Hex dump</source>
         <translation>Vidage hexadécimal</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="243" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="571" />
         <source>Sound</source>
         <translation>Son</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="246" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="578" />
         <source>Cannot preview: %1</source>
         <translation>Impossible d'afficher l'aperçu : %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="249" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="581" />
         <source>No preview</source>
         <translation>Pas d'aperçu</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="249" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="581" />
         <source>No preview (%1)</source>
         <translation>Pas d'aperçu (%1)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="93" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="625" />
+        <source>Model as OBJ…</source>
+        <translation>Modèle en OBJ…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="626" />
+        <source>Model as glTF…</source>
+        <translation>Modèle en glTF…</translation>
+    </message>
+    <message>
+        <location filename="../src/Ui/PreviewPanel.cpp" line="170" />
         <source>Font family</source>
         <translation>Famille de polices</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="95" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="172" />
         <source>Size</source>
         <translation>Taille</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="99" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="176" />
         <source>Sample text</source>
         <translation>Texte d’exemple</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="379" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="509" />
         <source>Cannot decode the font</source>
         <translation>Impossible de décoder la police</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="64" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="299" />
-        <location filename="../src/Ui/PreviewPanel.cpp" line="310" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="141" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="426" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="437" />
         <source>Export</source>
         <translation>Exporter</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="67" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="144" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="625" />
         <source>Current pose as OBJ…</source>
         <translation>Pose actuelle en OBJ…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="68" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="145" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="626" />
         <source>Animation as glTF…</source>
         <translation>Animation en glTF…</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="310" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="437" />
         <source>Cannot write %1</source>
         <translation>Impossible d'écrire %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/PreviewPanel.cpp" line="69" />
+        <location filename="../src/Ui/PreviewPanel.cpp" line="146" />
         <source>Demo report as JSON…</source>
         <translation>Rapport de la démo en JSON…</translation>
     </message>
@@ -1637,63 +1681,65 @@ Pilote : %1, %2 formats
 <context>
     <name>Dup::Ui::RigViewer</name>
     <message>
-        <location filename="../src/Ui/RigViewer.cpp" line="130" />
-        <location filename="../src/Ui/RigViewer.cpp" line="319" />
+        <location filename="../src/Ui/RigViewer.cpp" line="132" />
+        <location filename="../src/Ui/RigViewer.cpp" line="346" />
         <source>Play</source>
         <translation>Lire</translation>
     </message>
     <message>
-        <location filename="../src/Ui/RigViewer.cpp" line="139" />
+        <location filename="../src/Ui/RigViewer.cpp" line="141" />
         <source>Wireframe</source>
         <translation>Fil de fer</translation>
     </message>
     <message>
-        <location filename="../src/Ui/RigViewer.cpp" line="140" />
+        <location filename="../src/Ui/RigViewer.cpp" line="142" />
         <source>Lightmaps (Requiem levels)</source>
         <translation>Lightmaps (niveaux de Requiem)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/RigViewer.cpp" line="141" />
+        <location filename="../src/Ui/RigViewer.cpp" line="143" />
         <source>Darker lightmaps</source>
         <translation>Lightmaps plus sombres</translation>
     </message>
     <message>
-        <location filename="../src/Ui/RigViewer.cpp" line="142" />
+        <location filename="../src/Ui/RigViewer.cpp" line="144" />
         <source>Brighter lightmaps</source>
         <translation>Lightmaps plus claires</translation>
     </message>
     <message>
-        <location filename="../src/Ui/RigViewer.cpp" line="156" />
+        <location filename="../src/Ui/RigViewer.cpp" line="158" />
         <source>The animation to show</source>
         <translation>L'animation à afficher</translation>
     </message>
     <message>
-        <location filename="../src/Ui/RigViewer.cpp" line="164" />
+        <location filename="../src/Ui/RigViewer.cpp" line="231" />
         <source>Speed of the playback (1x is the speed of the game, 25 frames per second)</source>
         <translation>Vitesse de lecture (1x est la vitesse du jeu, 25 trames par seconde)</translation>
     </message>
     <message>
-        <location filename="../src/Ui/RigViewer.cpp" line="193" />
+        <location filename="../src/Ui/RigViewer.cpp" line="194" />
         <source>Pause</source>
         <translation>Pause</translation>
     </message>
     <message>
         <location filename="../src/Ui/RigViewer.cpp" line="218" />
+        <location filename="../src/Ui/RigViewer.cpp" line="225" />
         <source>animation %1</source>
         <translation>animation %1</translation>
     </message>
     <message>
-        <location filename="../src/Ui/RigViewer.cpp" line="271" />
+        <location filename="../src/Ui/RigViewer.cpp" line="290" />
+        <location filename="../src/Ui/RigViewer.cpp" line="294" />
         <source>frame %1 / %2</source>
         <translation>trame %1 / %2</translation>
     </message>
     <message>
-        <location filename="../src/Ui/RigViewer.cpp" line="275" />
+        <location filename="../src/Ui/RigViewer.cpp" line="298" />
         <source>rest pose</source>
         <translation>pose de repos</translation>
     </message>
     <message>
-        <location filename="../src/Ui/RigViewer.cpp" line="285" />
+        <location filename="../src/Ui/RigViewer.cpp" line="312" />
         <source>Model: %1 limbs, %2 triangles, %3 animations</source>
         <translation>Modèle : %1 membres, %2 triangles, %3 animations</translation>
     </message>

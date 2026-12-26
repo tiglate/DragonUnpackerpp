@@ -351,8 +351,10 @@ void MainWindow::BuildMenus()
     extractSelected->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_E));
     auto *extractAll = fileMenu->addAction(tr("Extract &all..."), this, &MainWindow::OnExtractAll);
     extractAll->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_E));
-    auto *extractSelectedPng = fileMenu->addAction(tr("Extract selected, images as &PNG..."), this, &MainWindow::OnExtractSelectedAsPng);
-    auto *extractAllPng = fileMenu->addAction(tr("Extract all, images as P&NG..."), this, &MainWindow::OnExtractAllAsPng);
+    fileMenu->addAction(tr("Extract selected, images as &PNG..."), this, &MainWindow::OnExtractSelectedAsPng);
+    fileMenu->addAction(tr("Extract all, images as P&NG..."), this, &MainWindow::OnExtractAllAsPng);
+    fileMenu->addAction(tr("Extract selected, models as &glTF..."), this, &MainWindow::OnExtractSelectedAsGltf);
+    fileMenu->addAction(tr("Extract all, models as gl&TF..."), this, &MainWindow::OnExtractAllAsGltf);
     auto *toolSelected = fileMenu->addMenu(tr("Extract selected, converted with..."));
     auto *toolAll = fileMenu->addMenu(tr("Extract all, converted with..."));
     connect(toolSelected, &QMenu::aboutToShow, this, [this, toolSelected] { FillToolMenu(toolSelected, false); });
@@ -361,8 +363,6 @@ void MainWindow::BuildMenus()
     createList->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_L));
     auto *exportList = fileMenu->addAction(tr("Export the &list of entries..."), this, &MainWindow::OnExportList);
     Q_UNUSED(exportList);
-    Q_UNUSED(extractSelectedPng);
-    Q_UNUSED(extractAllPng);
     fileMenu->addSeparator();
     auto *quit = fileMenu->addAction(tr("&Quit"), this, &QWidget::close);
     quit->setShortcut(QKeySequence::Quit);
@@ -1192,8 +1192,7 @@ auto MainWindow::ChooseDirectory(const QString &title) -> QString
     return QFileDialog::getExistingDirectory(this, title, start);
 }
 
-void MainWindow::StartExtraction(std::vector<std::uint32_t> entries, const QString &title, const QString &directory, bool convertImages,
-                                 std::shared_ptr<const Core::ExternalTool> tool)
+void MainWindow::StartExtraction(std::vector<std::uint32_t> entries, const QString &title, const QString &directory, Core::ExtractOptions options)
 {
     if (_index == nullptr || entries.empty() || directory.isEmpty())
     {
@@ -1206,8 +1205,7 @@ void MainWindow::StartExtraction(std::vector<std::uint32_t> entries, const QStri
     request.Index = _index;
     request.Entries = std::move(entries);
     request.Destination = directory.toStdString();
-    request.Options.ConvertImages = convertImages;
-    request.Options.Tool = std::move(tool);
+    request.Options = std::move(options);
     request.Options.AddDetectedExtension = _settings.AddDetectedExtension;
     request.Options.FallbackPalette = Core::LoadPaletteFile(_settings.PalettePath);
     // the job asks on its own thread: the question is shown by the GUI thread and the job waits for the answer
@@ -1268,7 +1266,18 @@ void MainWindow::OnExtractSelectedAsPng()
         statusBar()->showMessage(tr("Nothing is selected"), 3000);
         return;
     }
-    StartExtraction(entries, QString::fromStdString(_archiveTitle), ChooseDirectory(tr("Extract the selection (images as PNG) to")), true);
+    StartExtraction(entries, QString::fromStdString(_archiveTitle), ChooseDirectory(tr("Extract the selection (images as PNG) to")), {.ConvertImages = true});
+}
+
+void MainWindow::OnExtractSelectedAsGltf()
+{
+    const auto entries = SelectedEntries();
+    if (entries.empty())
+    {
+        statusBar()->showMessage(tr("Nothing is selected"), 3000);
+        return;
+    }
+    StartExtraction(entries, QString::fromStdString(_archiveTitle), ChooseDirectory(tr("Extract the selection (models as glTF) to")), {.ConvertModels = true});
 }
 
 auto MainWindow::FindTool(const std::string &iniOrName) const -> std::shared_ptr<const Core::ExternalTool>
@@ -1302,6 +1311,7 @@ void MainWindow::FillEntryMenu(QMenu *menu)
     }
     menu->addAction(QIcon::fromTheme("document-save"), tr("Extract selected..."), this, &MainWindow::OnExtractSelected)->setEnabled(any);
     menu->addAction(tr("Extract selected, images as PNG..."), this, &MainWindow::OnExtractSelectedAsPng)->setEnabled(any);
+    menu->addAction(tr("Extract selected, models as glTF..."), this, &MainWindow::OnExtractSelectedAsGltf)->setEnabled(any);
     auto *tools = menu->addMenu(tr("Extract selected, converted with..."));
     tools->setEnabled(any);
     FillToolMenu(tools, false);
@@ -1429,7 +1439,7 @@ void MainWindow::FillToolMenu(QMenu *menu, bool all)
                 statusBar()->showMessage(tr("Nothing is selected"), 3000);
                 return;
             }
-            StartExtraction(std::move(entries), QString::fromStdString(_archiveTitle), ChooseDirectory(tr("Extract (converted with %1) to").arg(QString::fromStdString(shared->Name))), false, shared);
+            StartExtraction(std::move(entries), QString::fromStdString(_archiveTitle), ChooseDirectory(tr("Extract (converted with %1) to").arg(QString::fromStdString(shared->Name))), {.Tool = shared});
         });
     }
     if (!any)
@@ -1447,7 +1457,18 @@ void MainWindow::OnExtractAllAsPng()
     }
     std::vector<std::uint32_t> all(_index->GetEntryCount());
     std::iota(all.begin(), all.end(), 0U);
-    StartExtraction(std::move(all), QString::fromStdString(_archiveTitle), ChooseDirectory(tr("Extract everything (images as PNG) to")), true);
+    StartExtraction(std::move(all), QString::fromStdString(_archiveTitle), ChooseDirectory(tr("Extract everything (images as PNG) to")), {.ConvertImages = true});
+}
+
+void MainWindow::OnExtractAllAsGltf()
+{
+    if (_index == nullptr)
+    {
+        return;
+    }
+    std::vector<std::uint32_t> all(_index->GetEntryCount());
+    std::iota(all.begin(), all.end(), 0U);
+    StartExtraction(std::move(all), QString::fromStdString(_archiveTitle), ChooseDirectory(tr("Extract everything (models as glTF) to")), {.ConvertModels = true});
 }
 
 void MainWindow::SelectAllRows()
@@ -1814,7 +1835,7 @@ void MainWindow::OnExtractFolder()
                     ChooseDirectory(tr("Extract the folder to")));
 }
 
-void MainWindow::ExtractAllTo(const QString &directory, bool convertImages, std::shared_ptr<const Core::ExternalTool> tool)
+void MainWindow::ExtractAllTo(const QString &directory, Core::ExtractOptions options)
 {
     if (_index == nullptr)
     {
@@ -1822,7 +1843,7 @@ void MainWindow::ExtractAllTo(const QString &directory, bool convertImages, std:
     }
     std::vector<std::uint32_t> all(_index->GetEntryCount());
     std::iota(all.begin(), all.end(), 0U);
-    StartExtraction(std::move(all), QString::fromStdString(_archiveTitle), directory, convertImages, std::move(tool));
+    StartExtraction(std::move(all), QString::fromStdString(_archiveTitle), directory, std::move(options));
 }
 
 auto MainWindow::ExtractSelectedTo(const QString &directory) -> bool

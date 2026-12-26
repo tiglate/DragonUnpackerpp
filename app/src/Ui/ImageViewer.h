@@ -21,6 +21,8 @@ class ImageViewer : public QScrollArea
     explicit ImageViewer(QWidget *parent = nullptr);
 
     void ShowImage(const QImage &image);
+    /// The next picture of an animation: the zoom stays as it is.
+    void ShowFrame(const QImage &image);
     void ShowMessage(const QString &text);
     void SetZoom(double zoom);
     void FitToWindow();

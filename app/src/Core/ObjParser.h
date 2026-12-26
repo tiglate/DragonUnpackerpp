@@ -11,12 +11,13 @@
 
 namespace Dup::Core
 {
-/// The geometry of a Wavefront OBJ file: positions and triangles (polygons are split into fans). Normals, texture coordinates
-/// and materials are ignored: this is for the 3D preview.
+/// The geometry of a Wavefront OBJ file: positions and triangles (polygons are split into fans). Normals and
+/// materials are ignored: this is for the 3D preview.
 struct Mesh
 {
     std::vector<float> Positions;         // x, y, z for each vertex
     std::vector<std::uint32_t> Triangles; // three vertex numbers for each triangle
+    std::vector<float> CornerUvs;         // u, v for each number in Triangles (v goes up), or empty
     float Min[3]{0, 0, 0};
     float Max[3]{0, 0, 0};
 };

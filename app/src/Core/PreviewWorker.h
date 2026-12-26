@@ -27,6 +27,8 @@
 
 namespace Dup::Core
 {
+struct SinBspScene;
+
 enum class PreviewKind
 {
     NONE,
@@ -62,7 +64,8 @@ struct PreviewResult
     std::string Extension; // lower case, without the dot
     std::string Message;   // a short note ("truncated", why there is no preview...)
     std::string Text;      // TEXT and HEX
-    std::string ModelName; // file stem for SiN model exports
+    std::string ModelName; // file stem for model exports
+    std::string ModelDocument; // original OBJ or glTF when the preview omits source attributes
     std::string DemoName;  // file stem for DM2 reports
     std::string ResourceName; // file stem for a map resource report
     std::string ResourceReport; // JSON companion to a visual preview
@@ -72,6 +75,7 @@ struct PreviewResult
     std::shared_ptr<const Mesh> Geometry;
     std::shared_ptr<const OofScene> Scene;
     std::shared_ptr<const RigScene> Rig;
+    std::shared_ptr<const SinBspScene> Map; // of a SiN map drawn as a RIG, for its export
     std::vector<std::shared_ptr<const DecodedImage>> RigTextures; // per part of the rig (nullptr: not found)
     std::vector<std::byte> Bytes;
     std::filesystem::path MediaPath; // standalone media is played directly from disk

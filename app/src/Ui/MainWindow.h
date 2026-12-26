@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "Core/Extractor.h"
 #include "Core/ExternalTools.h"
 #include "Core/TypeIdentifier.h"
 #include "Core/ListTemplate.h"
@@ -94,8 +95,7 @@ class MainWindow : public QMainWindow
     void SortBy(int column, Qt::SortOrder order);
 
     /// Extraction to a directory chosen by the caller (the command line hooks); the job runs on its own thread.
-    void ExtractAllTo(const QString &directory, bool convertImages = false,
-                         std::shared_ptr<const Core::ExternalTool> tool = nullptr);
+    void ExtractAllTo(const QString &directory, Core::ExtractOptions options = {});
     auto ExtractSelectedTo(const QString &directory) -> bool; // false: nothing is selected
     /// Clicks the thumbnail of a row with the mouse (tests: the selection takes the path of a real click)
     void ClickThumbnail(int row, Qt::MouseButton button = Qt::LeftButton);
@@ -126,6 +126,8 @@ class MainWindow : public QMainWindow
     void OnExtractSelected();
     void OnExtractSelectedAsPng();
     void OnExtractAllAsPng();
+    void OnExtractSelectedAsGltf();
+    void OnExtractAllAsGltf();
     void OnCreateList();
     void OnIdentifyTypes();
     void StopIdentifying();
@@ -167,8 +169,7 @@ class MainWindow : public QMainWindow
     auto ExtractForDrag(const std::vector<std::uint32_t> &entries) -> QList<QUrl>;
     void SelectFolder(std::uint32_t folder, bool recordHistory);
     [[nodiscard]] auto OpenFilter() const -> QString;
-    void StartExtraction(std::vector<std::uint32_t> entries, const QString &title, const QString &directory, bool convertImages = false,
-                         std::shared_ptr<const Core::ExternalTool> tool = nullptr);
+    void StartExtraction(std::vector<std::uint32_t> entries, const QString &title, const QString &directory, Core::ExtractOptions options = {});
     auto ChooseDirectory(const QString &title) -> QString;
     auto SelectedEntries() const -> std::vector<std::uint32_t>;
     void FillEntryMenu(QMenu *menu);

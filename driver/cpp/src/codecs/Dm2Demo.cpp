@@ -134,18 +134,9 @@ auto CommandName(std::uint32_t op, bool sin) -> std::string_view
 
 void Quote(std::ostream &out, std::string_view value)
 {
-    constexpr char hex[] = "0123456789abcdef";
-    out << '"';
-    for (const unsigned char c : value)
-    {
-        if (c == '\\' || c == '"')
-            out << '\\' << c;
-        else if (c < 32 || c >= 127)
-            out << "\\u00" << hex[c >> 4] << hex[c & 15];
-        else
-            out << c;
-    }
-    out << '"';
+    std::string text;
+    AppendJsonLatin1(text, value);
+    out << text;
 }
 } // namespace
 
@@ -156,7 +147,24 @@ auto ProbeDm2(std::span<const std::byte> head, std::uint64_t fileSize) -> std::o
     return std::nullopt;
 }
 
-auto DescribeDm2(std::span<const std::byte> bytes, std::uint64_t fileSize) -> std::optional<std::string>
+void AppendJsonLatin1(std::string &out, std::string_view text)
+{
+    constexpr char hex[] = "0123456789abcdef";
+    out += '"';
+    for (const char character : text)
+    {
+        const auto c = static_cast<unsigned char>(character);
+        if (c == '\\' || c == '"')
+            (out += '\\') += character;
+        else if (c < 32 || c >= 127)
+            ((out += "\\u00") += hex[c >> 4]) += hex[c & 15];
+        else
+            out += character;
+    }
+    out += '"';
+}
+
+auto DescribeDm2(std::span<const std::byte> bytes, std::uint64_t fileSize, std::string_view state) -> std::optional<std::string>
 {
     const auto header = ReadHeader(bytes, fileSize);
     if (!header)
@@ -284,6 +292,8 @@ auto DescribeDm2(std::span<const std::byte> bytes, std::uint64_t fileSize) -> st
     }
     out << ",\n  \"status\":";
     Quote(out, status);
+    if (!state.empty())
+        out << ",\n  \"state\":" << state;
     out << ",\n  \"packetCount\":" << count << ",\n  \"packetIndexTruncated\":" << (count > MaxPacketRows ? "true" : "false")
         << ",\n  \"indexedFrames\":" << frames;
     if (firstFrame && lastFrame)

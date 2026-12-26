@@ -21,6 +21,8 @@
 
 namespace Dup::Core
 {
+class ArchiveSource;
+
 enum class ConflictAction
 {
     OVERWRITE,
@@ -56,9 +58,15 @@ struct ExtractOptions
     /// that keep only hashes or numbers as names become files that other programs open.
     bool AddDetectedExtension{false};
     /// A command line tool (ExternalTools.h) that converts the entries it handles by their extension; the other entries are copied.
-    std::shared_ptr<const ExternalTool> Tool;
+    std::shared_ptr<const ExternalTool> Tool{};
+    /// The models and maps that SceneConverter.h handles are written as glTF scenes, instead of the original files. It is independent of
+    /// ConvertImages, and comes first when both are set (an .oof is an OBJ with ConvertImages alone).
+    bool ConvertModels{false};
+    /// Where the archive comes from: what the SiN models need can be in the other archives of the game (ConvertModels). nullptr: only
+    /// this archive is searched.
+    const ArchiveSource *Source{nullptr};
     /// The palette of the 8 bits pictures that have none (Quake, Build tiles) when the archive has no PALETTE.DAT, PALETTE.LMP...
-    std::optional<PaletteRgb> FallbackPalette;
+    std::optional<PaletteRgb> FallbackPalette{};
 };
 
 /// Extracts entries of an open archive to a directory. No widget and no thread here: the caller decides where it

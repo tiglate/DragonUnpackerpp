@@ -174,6 +174,28 @@ def md_compressed():
     return bytes(rom), found
 
 
+def longest_match(data, i, first, limit, latest=False, wanted=None):
+    """(length, start) of the longest copy of data[i:] (at most limit bytes) that starts in first..i-1 and may run over i;
+    the earliest start among equals, or the latest one. wanted: look for these bytes instead of data[i:]. (0, 0): none.
+    The search of a longer match goes on from the last start found: the ones before it already failed on a shorter one."""
+    wanted = data[i:i + limit] if wanted is None else wanted[:limit]
+    best = (0, 0)
+    low, high = first, i                    # the starts still possible: low..high-1
+    while low < high and best[0] < len(wanted):
+        n = best[0] + 1
+        start = data.rfind(wanted[:n], low, high - 1 + n) if latest else data.find(wanted[:n], low, i - 1 + n)
+        if start < 0:
+            break
+        while n < len(wanted) and data[start + n] == wanted[n]:
+            n += 1
+        best = (n, start)
+        if latest:
+            high = start
+        else:
+            low = start + 1
+    return best
+
+
 def lz2_encode(data, variant="little"):
     """Greedy Nintendo LZ encoder (commands 0-4, the long form for lengths over 32); the "metroid" variant
     also uses 5 (copy with the bits flipped) and 6 (copy from a byte offset back)"""
@@ -205,25 +227,13 @@ def lz2_encode(data, variant="little"):
         inc = 1
         while i + inc < len(data) and data[i + inc] == (data[i] + inc) & 255 and inc < 1024:
             inc += 1
-        best = (0, 0)
-        for start in range(0, i):
-            n = 0
-            while i + n < len(data) and n < 1024 and data[start + n] == data[i + n]:
-                n += 1
-            if n > best[0]:
-                best = (n, start)
+        best = longest_match(data, i, 0, 1024)
         choices = [(run, 1, bytes([data[i]])), (word, 2, bytes(data[i:i + 2])), (inc, 3, bytes([data[i]])),
                    (best[0], 4, struct.pack(">H" if variant == "big" else "<H", best[1]))]
         if variant == "metroid":
             if best[0] and i - best[1] <= 255:       # a copy from a byte offset back
                 choices.append((best[0], 6, bytes([i - best[1]])))
-            flipped = (0, 0)
-            for start in range(0, i):
-                n = 0
-                while i + n < len(data) and n < 1024 and data[start + n] ^ 0xFF == data[i + n]:
-                    n += 1
-                if n > flipped[0]:
-                    flipped = (n, start)
+            flipped = longest_match(data, i, 0, 1024, wanted=bytes(b ^ 0xFF for b in data[i:i + 1024]))
             choices.append((flipped[0], 5, struct.pack("<H", flipped[1])))
         n, cmd, payload = max(choices, key=lambda c: (c[0], -len(c[2])))
         if n >= 4 and not (cmd == 2 and n < 6):
@@ -280,13 +290,7 @@ def lzss_encode(data, counts_itself=True):
         if count == 0:
             flags_at = len(body)
             body.append(0)
-        best_len, best_from = 0, 0
-        for j in range(max(0, i - 2047), i):
-            n = 0
-            while n < 34 and i + n < len(data) and data[j + n] == data[i + n]:
-                n += 1
-            if n > best_len:
-                best_len, best_from = n, j
+        best_len, best_from = longest_match(data, i, max(0, i - 2047), 34)
         if best_len >= 3:
             pos = (0x7DE + best_from) & 2047
             body += bytes([pos & 255, (pos >> 8) | ((best_len - 3) << 3)])
@@ -330,13 +334,8 @@ def packets_encode(data, width=12):
     i = 0
     maxlen = 3 + (1 << (16 - width)) - 1
     while i < len(data):
-        best_len, best_dist = 0, 0
-        for j in range(max(0, i - ((1 << width) - 1)), i):
-            n = 0
-            while n < maxlen and i + n < len(data) and data[j + n] == data[i + n]:
-                n += 1
-            if n > best_len:
-                best_len, best_dist = n, i - j
+        best_len, best_from = longest_match(data, i, max(0, i - ((1 << width) - 1)), maxlen)
+        best_dist = i - best_from
         if best_len >= 3:
             items.append(("ref", best_dist, best_len))
             i += best_len

@@ -4,6 +4,8 @@
 
 #include "Core/SinExport.h"
 
+#include "Core/GltfHelpers.h"
+#include "Core/ObjParser.h"
 #include "Core/PngEncoder.h"
 #include "Core/RigModel.h"
 
@@ -15,8 +17,10 @@
 #include <cstddef>
 #include <iterator>
 #include <limits>
+#include <map>
 #include <span>
 #include <string_view>
+#include <tuple>
 
 namespace Dup::Core
 {
@@ -100,6 +104,14 @@ auto ValidFrames(const RigScene &scene) -> bool
             frame.Positions.size() != scene.Positions.size() || !IsFinite(frame.Positions))
             return false;
         previous = frame.Time;
+    }
+    for (const auto &attachment : scene.Attachments)
+    {
+        if (attachment.Translations.empty() || attachment.Translations.size() != scene.VertexFrames.size() ||
+            attachment.Rotations.size() != scene.VertexFrames.size() ||
+            !std::ranges::all_of(attachment.Translations, [](const auto &v) { return IsFinite(v); }) ||
+            !std::ranges::all_of(attachment.Rotations, [](const auto &v) { return IsFinite(v); }))
+            return false;
     }
     return true;
 }
@@ -232,6 +244,35 @@ auto ExportSinObj(const RigScene &scene, double seconds) -> std::string
     return text;
 }
 
+auto ExportMesh(const Mesh &mesh, bool gltf) -> std::string
+{
+    RigScene scene;
+    if (mesh.CornerUvs.empty() || mesh.CornerUvs.size() != mesh.Triangles.size() * 2)
+    {
+        scene.Positions = mesh.Positions;
+        scene.Indices = mesh.Triangles;
+    }
+    else
+    {
+        // a vertex for each pair of a position and a texture coordinate
+        std::map<std::tuple<std::uint32_t, float, float>, std::uint32_t> known;
+        for (std::size_t i = 0; i < mesh.Triangles.size(); ++i)
+        {
+            const auto point = mesh.Triangles[i];
+            const float u = mesh.CornerUvs[i * 2], v = mesh.CornerUvs[i * 2 + 1];
+            const auto [where, inserted] = known.try_emplace({point, u, v}, static_cast<std::uint32_t>(scene.Positions.size() / 3));
+            if (inserted)
+            {
+                const auto *position = mesh.Positions.data() + std::size_t{point} * 3;
+                scene.Positions.insert(scene.Positions.end(), position, position + 3);
+                scene.Uvs.insert(scene.Uvs.end(), {u, 1 - v}); // v goes down in a scene
+            }
+            scene.Indices.push_back(where->second);
+        }
+    }
+    return gltf ? ExportSinGltf(scene) : ExportSinObj(scene, 0);
+}
+
 auto ExportSinGltf(const RigScene &scene) -> std::string
 {
     if (!ValidGeometry(scene) || !ValidFrames(scene))
@@ -288,9 +329,28 @@ auto ExportSinGltf(const RigScene &scene) -> std::string
                                                        ",\"min\":[" + Number(times.front()) + "],\"max\":[" +
                                                            Number(times.back()) + ']');
         const auto weights = buffer.WeightAccessor(times.size() * targetCount, weightIndices);
-        animation = ",\"animations\":[{\"name\":\"SiN vertex animation\",\"samplers\":[{\"input\":" +
-                    std::to_string(timeAccessor) + ",\"output\":" + std::to_string(weights) +
-                    ",\"interpolation\":\"LINEAR\"}],\"channels\":[{\"sampler\":0,\"target\":{\"node\":0,\"path\":\"weights\"}}]}]";
+        std::vector<std::string> samplers, channels;
+        const auto animate = [&](std::size_t output, std::size_t node, std::string_view path) {
+            channels.push_back("{\"sampler\":" + std::to_string(samplers.size()) + ",\"target\":{\"node\":" + std::to_string(node) + ",\"path\":\"" +
+                               std::string(path) + "\"}}");
+            samplers.push_back("{\"input\":" + std::to_string(timeAccessor) + ",\"output\":" + std::to_string(output) + ",\"interpolation\":\"LINEAR\"}");
+        };
+        animate(weights, 0, "weights");
+        const auto keys = [&](const auto &values, std::string_view type) {
+            std::vector<float> data;
+            for (std::size_t i = 0; i < times.size(); ++i) // the last pose may be held for a while
+            {
+                const auto &value = values[std::min(i, values.size() - 1)];
+                data.insert(data.end(), value.begin(), value.end());
+            }
+            return buffer.DenseAccessor(buffer.Words(std::span<const float>(data)), FloatComponent, times.size(), type);
+        };
+        for (std::size_t i = 0; i < scene.Attachments.size(); ++i)
+        {
+            animate(keys(scene.Attachments[i].Translations, "VEC3"), i + 1, "translation");
+            animate(keys(scene.Attachments[i].Rotations, "VEC4"), i + 1, "rotation");
+        }
+        animation = ",\"animations\":[{\"name\":\"SiN vertex animation\",\"samplers\":" + Array(samplers) + ",\"channels\":" + Array(channels) + "}]";
     }
 
     std::string images;
@@ -320,8 +380,23 @@ auto ExportSinGltf(const RigScene &scene) -> std::string
         material += ",\"alphaMode\":\"BLEND\"";
     material += '}';
 
+    // An empty node for each place of another model: make it the parent of the weapon to put it in the hand.
+    std::vector<std::string> nodes{"{\"mesh\":0}"}, roots{"0"};
+    const auto numbers = [](const auto &values) {
+        std::vector<std::string> items;
+        for (const auto value : values)
+            items.push_back(Number(value));
+        return Array(items);
+    };
+    for (const auto &attachment : scene.Attachments)
+    {
+        roots.push_back(std::to_string(nodes.size()));
+        nodes.push_back("{\"name\":" + Gltf::Quote(attachment.Name) + ",\"translation\":" + numbers(attachment.Translations.front()) +
+                        ",\"rotation\":" + numbers(attachment.Rotations.front()) + '}');
+    }
+
     return "{\"asset\":{\"version\":\"2.0\",\"generator\":\"Dragon UnPACKer++\"},\"scene\":0,"
-           "\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],\"meshes\":[{\"primitives\":[" +
+           "\"scenes\":[{\"nodes\":" + Array(roots) + "}],\"nodes\":" + Array(nodes) + ",\"meshes\":[{\"primitives\":[" +
            primitive + "}]}],\"materials\":[" + material + ']' + images + animation + buffer.Finish();
 }
 } // namespace Dup::Core
