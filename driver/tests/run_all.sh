@@ -4,6 +4,7 @@
 #   fuzz.py     mutated fixtures must never crash or hang the driver
 #   verify_lzo.py  LZO1X decoder vs the reference compressor (needs lzop)
 #   verify_lzma.py LZMA decoder vs liblzma (Python lzma module)
+#   verify_lzw.py  LZW decoder of Vietcong vs lzw_encoder.py
 #   zero_entries.py archives with 0 entries must open (unsigned loop bug)
 #   test_silver.py Silver model and script fixtures
 #   verify_real.py + unity_ref.py on the synthetic Unity bundles with serialized files
@@ -30,6 +31,7 @@ python3 "$here/test_silver_smg.py" "$plugin" "$cli"
 python3 "$here/test_media.py" "$plugin" "$cli"
 python3 "$here/verify_lzo.py" "$plugin" "$cli" | tail -3
 python3 "$here/verify_lzma.py" "$plugin" "$cli" | tail -3
+python3 "$here/verify_lzw.py" "$plugin" "$cli"
 # objects of the serialized files of the bundles: the listing and the MD5 of every entry vs unity_ref.py
 for f in obj17.bundle obj19.bundle obj21.bundle obj22.bundle obj22c.bundle ufs22.bundle notree0.bundle notree1.bundle notree2.bundle notree3.bundle texfmts.bundle objs3.bundle objs3_notree.bundle test.assets external_sprites.assets; do
   "$cli" "$plugin" "$out/fx/$f" >"$out/$f.lst"

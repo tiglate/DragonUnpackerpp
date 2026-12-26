@@ -334,6 +334,7 @@ function Do-TestDriver {
         Invoke-Python "test_silver.py" @($plugin, $Cli) | ForEach-Object { Write-Host $_ }
         Invoke-Python "verify_lzo.py" @($plugin, $Cli) | Select-Object -Last 3 | ForEach-Object { Write-Host $_ }
         Invoke-Python "verify_lzma.py" @($plugin, $Cli) | Select-Object -Last 3 | ForEach-Object { Write-Host $_ }
+        Invoke-Python "verify_lzw.py" @($plugin, $Cli) | ForEach-Object { Write-Host $_ }
 
         # listing and MD5 of every entry vs the independent python readers
         $groups = [ordered]@{
