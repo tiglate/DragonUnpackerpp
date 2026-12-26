@@ -68,7 +68,7 @@ Get the file for your system from the **[latest release](https://github.com/tigl
 
 **174 games** in the lists below. Click on a category to open it.
 
-✅ means that we checked it with files of the real game (44 of them). The others are games whose format is supported, but that we could not check with a real copy: they should work, and [your report](https://github.com/tiglate/DragonUnpackerpp/issues) helps. Some versions of a game may keep their files in another way.
+✅ means that we checked it with files of the real game (44 of them). The others are games whose format is supported, but that we could not check with a real copy: they should work. Some versions of a game may keep their files in another way.
 
 <details>
 <summary><b>🔫 Shooters</b> — 48 games</summary>
@@ -273,7 +273,7 @@ It also opens `.zip`, `.pk3`, `.pk4` and other relatives of ZIP.
 
 ## ❓ Questions
 
-**A game of the list does not open. What can I do?** [Tell us](https://github.com/tiglate/DragonUnpackerpp/issues) the name of the game, where you got it (Steam, GOG, CD...) and the name of the file.
+**A game of the list does not open. What can I do?** Some versions of a game (a remaster, for example) keep their files in another way. Try *Tools > HyperRipper*: it looks for pictures and sounds inside any file.
 
 **I cannot hear the sounds on Linux.** Install GStreamer and its plugins (`gstreamer1.0-plugins-good` on Ubuntu, `gstreamer1-plugins-good` on Fedora).
 
