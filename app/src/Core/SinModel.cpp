@@ -7,6 +7,10 @@
 #include <bit>
 #include <cmath>
 #include <cstring>
+#include <iomanip>
+#include <limits>
+#include <locale>
+#include <sstream>
 #include <utility>
 
 namespace Dup::Core
@@ -162,5 +166,42 @@ auto ParseSinSam(std::span<const std::byte> bytes) -> std::optional<SinAnimation
         previousEnd = begin + frameBytes;
     }
     return animation;
+}
+
+auto DescribeSinModelPart(std::span<const std::byte> bytes) -> std::string
+{
+    std::ostringstream report;
+    report.imbue(std::locale::classic());
+    report << std::setprecision(std::numeric_limits<float>::max_digits10);
+    if (const auto mesh = ParseSinSbm(bytes))
+    {
+        report << "{\n  \"format\": \"SiN SBM\",\n  \"content\": \"triangles and texture coordinates; the positions are in a SAM file\",\n  \"vertexCount\": "
+               << mesh->VertexCount << ",\n  \"textureCoordinateCount\": " << mesh->Uvs.size() << ",\n  \"triangles\": [";
+        for (std::size_t i = 0; i < mesh->Triangles.size(); ++i)
+        {
+            const auto &t = mesh->Triangles[i];
+            report << (i ? "," : "") << "\n    {\"vertices\": [" << t.Vertices[0] << ", " << t.Vertices[1] << ", " << t.Vertices[2] << "], \"uv\": [";
+            for (std::size_t c = 0; c < 3; ++c)
+                report << (c ? ", " : "") << '[' << mesh->Uvs[t.Uvs[c]][0] << ", " << mesh->Uvs[t.Uvs[c]][1] << ']';
+            report << "]}";
+        }
+    }
+    else if (const auto animation = ParseSinSam(bytes))
+    {
+        report << "{\n  \"format\": \"SiN SAM\",\n  \"content\": \"positions of the vertices in each frame; the triangles are in an SBM file\",\n  \"duration\": "
+               << animation->Duration << ",\n  \"vertexCount\": " << animation->Frames.front().Positions.size() << ",\n  \"frames\": [";
+        for (std::size_t i = 0; i < animation->Frames.size(); ++i)
+        {
+            const auto &frame = animation->Frames[i];
+            report << (i ? "," : "") << "\n    {\"time\": " << frame.Time << ", \"positions\": [";
+            for (std::size_t p = 0; p < frame.Positions.size(); ++p)
+                report << (p ? ", " : "") << '[' << frame.Positions[p][0] << ", " << frame.Positions[p][1] << ", " << frame.Positions[p][2] << ']';
+            report << "]}";
+        }
+    }
+    else
+        return {};
+    report << "\n  ]\n}\n";
+    return std::move(report).str();
 }
 } // namespace Dup::Core

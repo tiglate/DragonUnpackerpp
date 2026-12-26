@@ -55,6 +55,54 @@ auto Rgb(const DecodedImage &image, std::uint32_t x, std::uint32_t y) -> std::ar
 }
 } // namespace
 
+TEST_CASE("SiN SWL wall textures have four embedded-palette mipmaps")
+{
+    Blob bytes(1236, 0);
+    const auto put = [&](std::size_t at, std::uint32_t value) {
+        for (std::size_t i = 0; i < 4; ++i)
+            bytes[at + i] = static_cast<std::uint8_t>(value >> (i * 8));
+    };
+    std::memcpy(bytes.data(), "test/wall", 9);
+    put(64, 9);
+    put(68, 5);
+    // SiN's GL loader makes exact magenta transparent, regardless of stored opacity.
+    bytes[72 + 7 * 4] = 255;
+    bytes[72 + 7 * 4 + 2] = 255;
+    bytes[72 + 7 * 4 + 3] = 255;
+    bytes[72 + 255 * 4] = 20;
+    bytes[72 + 255 * 4 + 1] = 30;
+    bytes[72 + 255 * 4 + 2] = 40;
+    const std::array<std::uint32_t, 4> widths{9, 5, 3, 2}, heights{5, 3, 2, 1};
+    for (std::size_t i = 0; i < widths.size(); ++i)
+    {
+        put(1100 + i * 4, static_cast<std::uint32_t>(bytes.size()));
+        bytes.insert(bytes.end(), widths[i] * heights[i], 255);
+        bytes.back() = 7;
+    }
+    const TextureEntry entry{"SIN", "textures/wall.SWL"};
+    CHECK(HasTextureExtension(entry.Name));
+    CHECK(IsTextureEntry(entry));
+    CHECK(!NeedsPalette(entry));
+    const auto image = DecodeTexture(entry, Span(bytes), nullptr);
+    REQUIRE(image);
+    CHECK(image->Width == 9);
+    CHECK(Rgb(*image, 0, 0) == std::array<int, 4>{20, 30, 40, 255});
+    CHECK(Rgb(*image, 8, 4) == std::array<int, 4>{255, 0, 255, 0});
+
+    const auto texture = DecodeSinWallTexture(Span(bytes));
+    REQUIRE(texture);
+    for (std::size_t i = 0; i < widths.size(); ++i)
+    {
+        CHECK(texture->Levels[i].Width == widths[i]);
+        CHECK(texture->Levels[i].Height == heights[i]);
+        CHECK(Rgb(texture->Levels[i], widths[i] - 1, heights[i] - 1)[3] == 0);
+    }
+    CHECK(texture->Report.find("test/wall") != std::string::npos);
+    CHECK(!DecodeSinWallTexture(Span(bytes).first(bytes.size() - 1)));
+    put(1104, 1236);
+    CHECK(!DecodeSinWallTexture(Span(bytes)));
+}
+
 TEST_CASE("Quake pictures and the textures of Half-Life")
 {
     const PaletteRgb palette = TestPalette();

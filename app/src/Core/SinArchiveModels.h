@@ -12,13 +12,17 @@
 
 namespace Dup::Core
 {
+class ArchiveSource;
+
 [[nodiscard]] auto IsSinModelEntry(std::string_view name) -> bool;
 
-/// Resolves SiN model parts within one open archive. Keep one instance per archive handle.
+/// Resolves SiN model parts in the selected archive, then in sibling SiN PAKs
+/// and the base game's PAKs when opened from CTF or Wages of SiN. A model file outside
+/// the archives uses the files of its folder.
 class SinArchiveModels
 {
   public:
-    explicit SinArchiveModels(const Dudi7::IArchive &archive);
+    explicit SinArchiveModels(const Dudi7::IArchive &archive, const ArchiveSource *source = nullptr);
     [[nodiscard]] auto Load(std::int64_t index, std::size_t byteLimit) const -> std::optional<RigScene>;
 
   private:
@@ -33,9 +37,15 @@ class SinArchiveModels
         std::vector<Clip> Clips;
         std::string Skin;
     };
+    struct Entry
+    {
+        const Dudi7::IArchive *Archive;
+        std::int64_t Index;
+    };
 
     const Dudi7::IArchive &_archive;
-    std::map<std::string, std::int64_t, std::less<>> _entries;
+    std::vector<std::unique_ptr<Dudi7::IArchive>> _fallbackArchives;
+    std::map<std::string, Entry, std::less<>> _entries;
     std::vector<Definition> _definitions;
 };
 } // namespace Dup::Core

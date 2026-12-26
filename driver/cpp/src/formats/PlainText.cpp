@@ -4,6 +4,7 @@
 
 #include "PathUtil.h"
 #include "Registry.h"
+#include "codecs/LegacyScriptText.h"
 
 #include <algorithm>
 #include <array>
@@ -15,6 +16,9 @@ namespace
 constexpr auto TextMasks = "*.TXT;*.BAT;*.ERR;*.RST;*.SND";
 constexpr auto StructuredMasks = "*.JSON;*.XML;*.YAML;*.YML";
 constexpr auto DiskMasks = "*.1;*.2";
+constexpr auto ScriptMasks = "*.DEF;*.SCR;*.MNU;*.MN1;*.HDH;*.HDL;*.IMH;*.IML;*.MSF;*.MUS;*.CFG;*.LST;*.SED;*.MAP;*.PRT;*.BAK;*.TMP;*.SAV;*.DEN;*.SPR;"
+    "*.000;*.001;*.002;*.003;*.004;*.005;*.006;*.007;*.008;*.009;*.010;*.011;*.012;*.013;*.014;*.015;*.016;*.017;*.018;*.019;*.020;*.021;*.022;*.023;*.024;"
+    "*.030;*.031;*.032;*.033;*.034;*.001A;*.006A;*.E31;*.E32;*.E33;*.E34;*.1A2A;*.1A2B;*.1B2A;*.1B2B";
 
 class PlainTextArchive : public Archive
 {
@@ -31,7 +35,9 @@ class PlainTextArchive : public Archive
         }
         const bool extensionless = ExtensionMatches("*", file.Path());
         const bool structured = ExtensionMatches(StructuredMasks, file.Path());
-        if ((!structured && !extensionless && !ExtensionMatches(TextMasks, file.Path())) || file.Size() == 0)
+        const auto extension = ToLower(ExtensionOf(file.Path()));
+        const bool script = !extension.empty() && IsLegacyScriptExtension(std::string_view(extension).substr(1));
+        if ((!script && !structured && !extensionless && !ExtensionMatches(TextMasks, file.Path())) || file.Size() == 0)
             return false;
 
         file.Seek(0);
@@ -40,7 +46,7 @@ class PlainTextArchive : public Archive
             return true;
         file.Seek(0);
         std::array<uint8_t, 4096> buffer;
-        bool multiline = false;
+        bool multiline = false, ended = false;
         while (file.Pos() < file.Size())
         {
             const auto size = static_cast<size_t>(std::min<int64_t>(buffer.size(), file.Size() - file.Pos()));
@@ -48,7 +54,14 @@ class PlainTextArchive : public Archive
             for (size_t i = 0; i < size; ++i)
             {
                 const auto c = buffer[i];
-                if (!((c >= 32 && c < 127) || (structured && c >= 128) || c == '\t' || c == '\r' || c == '\n'))
+                if (script && c == 0x1A) // the end of the text for DOS: nothing follows but more of them
+                {
+                    ended = true;
+                    continue;
+                }
+                if (ended)
+                    return false;
+                if (!(script ? IsLegacyScriptTextByte(c) : ((c >= 32 && c < 127) || (structured && c >= 128) || c == '\t' || c == '\r' || c == '\n')))
                     return false;
                 multiline |= c == '\n';
             }
@@ -67,7 +80,7 @@ class PlainTextArchive : public Archive
 
 void RegisterPlainText()
 {
-    Register<PlainTextArchive>("*.TXT;*.BAT;*.ERR;*.RST;*.SND;*.1;*.2;*.JSON;*.XML;*.YAML;*.YML",
+    Register<PlainTextArchive>(std::string("*.TXT;*.BAT;*.ERR;*.RST;*.SND;*.1;*.2;*.JSON;*.XML;*.YAML;*.YML;") + ScriptMasks,
                                "Plain text (*.TXT, *.BAT, *.ERR, *.RST, *.SND, *.1, *.2, *.JSON, *.XML, *.YAML, *.YML)");
 }
 } // namespace Dud

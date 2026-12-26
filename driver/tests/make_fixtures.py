@@ -2792,7 +2792,60 @@ RNC_PAYLOAD += bytes(range(256)) * 20 + b"\0" * 500 + bytes((i * 7 + i // 3) & 2
 
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
-for name, demo in [("sin-demo.dm2", dm2_demo(True)), ("q2-demo.dm2", dm2_demo(False)), ("sin-filter.flt", miles_flt_fixture())]:
+def sin_wall_fixture():
+    header = bytearray(1236)
+    header[:9] = b"test/wall"
+    struct.pack_into("<II", header, 64, 9, 5)
+    header[72 + 7 * 4:72 + 8 * 4] = bytes((255, 0, 255, 255))
+    header[72 + 255 * 4:72 + 256 * 4] = bytes((20, 30, 40, 0))
+    payload = bytearray()
+    for i, (width, height) in enumerate(((9, 5), (5, 3), (3, 2), (2, 1))):
+        struct.pack_into("<I", header, 1100 + i * 4, len(header) + len(payload))
+        payload.extend(bytes((255,)) * (width * height - 1))
+        payload.append(7)
+    return header + payload
+
+
+def pe_fixture():
+    """A PE32 library with one section: exports, imports and a resource tree with a bitmap, an icon group and raw data"""
+    base = 0x1000
+    dib = struct.pack("<IiiHHIIiiII", 40, 2, 2, 1, 24, 0, 16, 0, 0, 0, 0) + bytes(range(16))
+    icon = struct.pack("<IiiHHIIiiII", 40, 1, 2, 1, 24, 0, 8, 0, 0, 0, 0) + bytes(8)
+    group = struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHIH", 1, 1, 0, 0, 1, 24, len(icon), 1)
+    items = [(2, 7, 1033, dib), (3, 1, 1033, icon), (14, "MAIN", 1033, group), (10, 9, 0, b"raw data")]
+    # the tree: a table of types, then for each type a table of one name and one of one language, the data records, names, data
+    tree, leaves, tail = bytearray(struct.pack("<IIHHHH", 0, 0, 0, 0, 0, len(items))), bytearray(), bytearray()
+    tables, records = 16 + 8 * len(items), 16 + 8 * len(items) + 48 * len(items)
+    text = records + 16 * len(items)
+    names = struct.pack("<H", 4) + "MAIN".encode("utf-16-le") + bytes(6)
+    for i, (kind, name, language, data) in enumerate(items):
+        tree += struct.pack("<II", kind, 0x80000000 | (tables + 48 * i))
+        named = isinstance(name, str)
+        leaves += struct.pack("<IIHHHH", 0, 0, 0, 0, int(named), int(not named))
+        leaves += struct.pack("<II", 0x80000000 | text if named else name, 0x80000000 | (tables + 48 * i + 24))
+        leaves += struct.pack("<IIHHHHII", 0, 0, 0, 0, 0, 1, language, records + 16 * i)
+    resources = tree + leaves
+    at = text + len(names)
+    for _, _, _, data in items:
+        resources += struct.pack("<IIII", base + at + len(tail), len(data), 0, 0)
+        tail += data + bytes(-len(data) % 4)
+    resources += names + tail
+    # exports and imports after the resources
+    x = base + len(resources)
+    exports = struct.pack("<IIHHIIIIIII", 0, 0, 0, 0, 0, 1, 1, 1, x + 40, x + 44, x + 48) + struct.pack("<IIHH", 0, x + 52, 0, 0) + b"Run\0"
+    m = x + len(exports)
+    imports = struct.pack("<IIIII", m + 40, 0, 0, m + 64, m + 40) + bytes(20) + struct.pack("<III", m + 52, 0x80000005, 0) + b"\0\0Beep\0\0\0\0\0\0" + b"USER32.dll\0\0"
+    section = bytes(resources) + exports + imports
+    section += bytes(-len(section) % 512)
+    optional = struct.pack("<HBBIIIIII", 0x10B, 6, 0, 0, len(section), 0, base, base, base) + struct.pack("<IIIHHHHHHIIIIHH", 0x10000000, 0x1000, 512, 4, 0, 0, 0, 4, 0, 0, 0x2000 + len(section), 512, 0, 2, 0)
+    optional += struct.pack("<IIIIII", 0, 0, 0, 0, 0, 16) + struct.pack("<IIIIII", x, len(exports), m, 40, base, len(resources)) + bytes(8 * 13)
+    head = b"MZ" + bytes(58) + struct.pack("<I", 64) + b"PE\0\0" + struct.pack("<HHIIIHH", 0x14C, 1, 1000000, 0, 0, len(optional), 0x2102) + optional
+    head += b".rsrc\0\0\0" + struct.pack("<IIIIIIHHI", len(section), base, len(section), 512, 0, 0, 0, 0, 0x40000040)
+    return head + bytes(512 - len(head)) + section
+
+
+for name, demo in [("module.dll", pe_fixture()), ("sin-demo.dm2", dm2_demo(True)), ("q2-demo.dm2", dm2_demo(False)), ("sin-filter.flt", miles_flt_fixture()),
+                   ("sin-wall.swl", sin_wall_fixture())]:
     with open(os.path.join(out, name), "wb") as f:
         f.write(demo)
 shovel_fixture = shovel_pak()
@@ -2854,6 +2907,8 @@ def _dcl_codes(rep):
 
 def dcl_implode(data, dict_bits=6):
     """binary mode DCL stream: literals and matches of 3..9 bytes (found by a naive search), end code"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from rom_fixtures import longest_match
     ln, ds = _dcl_codes(_DCL_LEN), _dcl_codes(_DCL_DIST)
     bits = []
 
@@ -2872,15 +2927,9 @@ def dcl_implode(data, dict_bits=6):
 
     i = 0
     while i < len(data):
-        best = (0, 0)
-        for d in range(1, min(i, 1 << (dict_bits + 6)) + 1):
-            n = 0
-            while n < 9 and i + n < len(data) and data[i + n - d] == data[i + n]:
-                n += 1
-            if n > best[0]:
-                best = (n, d)
-        if best[0] >= 3:
-            n, d = best
+        n, start = longest_match(data, i, i - min(i, 1 << (dict_bits + 6)), 9, latest=True)
+        if n >= 3:
+            d = i - start
             put_len(n)
             put_code(ds, (d - 1) >> dict_bits)
             put((d - 1) & ((1 << dict_bits) - 1), dict_bits)

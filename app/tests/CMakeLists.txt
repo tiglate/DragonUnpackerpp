@@ -12,6 +12,8 @@ add_executable(dragonunpacker_tests
     test_outrage.cpp
     test_oof_pose.cpp
     test_oof_render.cpp
+    test_oof_export.cpp
+    test_sin_bsp.cpp
     test_rig.cpp
     test_sin_model.cpp
     test_sin_export.cpp
@@ -30,6 +32,10 @@ add_executable(dragonunpacker_tests
 target_include_directories(dragonunpacker_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
 find_package(Threads REQUIRED)
 target_link_libraries(dragonunpacker_tests PRIVATE Core Threads::Threads)
+
+# Opt-in audit of a user's own SiN Gold installation; never a CI test.
+add_executable(sin_asset_probe EXCLUDE_FROM_ALL audit_sin.cpp)
+target_link_libraries(sin_asset_probe PRIVATE Core Qt6::Gui)
 
 if (WIN32)
     set(PLUGIN_DEFAULT ${PROJECT_SOURCE_DIR}/../build/plugins/drv_default.d6d)

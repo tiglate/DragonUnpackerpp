@@ -9,6 +9,7 @@
 namespace Dup::Core
 {
 struct RigScene;
+struct Mesh;
 
 /// The sampled pose as Wavefront OBJ with UVs. Returns empty on invalid or oversized input.
 [[nodiscard]] auto ExportSinObj(const RigScene &scene, double seconds) -> std::string;
@@ -16,4 +17,7 @@ struct RigScene;
 /// Self-contained glTF 2.0 with the skin and timed vertex morph targets when available.
 /// Returns empty on invalid or oversized input.
 [[nodiscard]] auto ExportSinGltf(const RigScene &scene) -> std::string;
+
+/// Static geometry in Blender-compatible OBJ or self-contained glTF.
+[[nodiscard]] auto ExportMesh(const Mesh &mesh, bool gltf) -> std::string;
 } // namespace Dup::Core

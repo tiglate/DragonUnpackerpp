@@ -90,7 +90,9 @@ void ExtractionJob::Run(const std::stop_token &stop)
             }
             return !stop.stop_requested();
         };
-        auto stats = extractor.Run(_request.Entries, _request.Destination, callbacks, _request.Options);
+        auto options = _request.Options;
+        options.Source = _request.Source.get();
+        auto stats = extractor.Run(_request.Entries, _request.Destination, callbacks, options);
         const bool cancelled = stats.Cancelled;
         {
             const std::scoped_lock lock(_mutex);

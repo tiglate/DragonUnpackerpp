@@ -46,6 +46,7 @@ struct RigPart
     double UvSize{1}; // texture coordinates times this are texels of the picture
     std::string Label;
     std::shared_ptr<const DecodedImage> Texture; // embedded picture with normalized UVs
+    bool FullBright{false}; // of a level with lightmaps, but without light of its own: the texture as it is
 };
 
 /// A glTF scene with embedded data. Vertices of a skinned mesh are in joint space.

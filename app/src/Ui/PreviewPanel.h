@@ -74,7 +74,8 @@ class PreviewPanel : public QWidget
   private:
     void UpdateFontSample();
     void UnloadFont();
-    void ExportSinModel(bool animated);
+    void ExportModel(bool gltf);
+    void ClearModelExport();
     void ExportDemoReport();
     void ExportResourceReport();
     void ExportMapEntities();
@@ -118,6 +119,11 @@ class PreviewPanel : public QWidget
     QAction *_exportResource;
     QAction *_exportEntities;
     std::shared_ptr<const Core::RigScene> _sinScene;
+    std::shared_ptr<const Core::Mesh> _exportMesh;
+    std::shared_ptr<const Core::OofScene> _exportOof;
+    std::shared_ptr<const Core::SinBspScene> _exportMap;
+    std::string _modelDocument;
+    std::string _modelDocumentExtension;
     QString _sinName;
     std::string _demoReport;
     QString _demoName;

@@ -5,6 +5,7 @@
 #include "Core/TextureConverters.h"
 
 #include "Core/DdsDecoder.h"
+#include "codecs/SinWallTexture.h"
 
 #include <zlib.h>
 
@@ -32,6 +33,7 @@ enum class Kind
     GTEX_PALN,
     GTEX_DXT,
     ART_TILE,
+    SIN_WALL,
     SPEC_PICTURE,
     SPEC_CHARACTER,
     SPEC_PARTICLE
@@ -56,6 +58,10 @@ auto ExtensionOf(std::string_view name) -> std::string
 auto KindOf(const TextureEntry &entry) -> Kind
 {
     const std::string extension = ExtensionOf(entry.Name);
+    if (extension == "swl")
+    {
+        return Kind::SIN_WALL;
+    }
     if (entry.FormatId == "WAD2" || entry.FormatId == "WAD3")
     {
         if (extension == "psb")
@@ -539,7 +545,7 @@ auto DecodeGlacier(Kind kind, const Bytes &b, std::span<const std::byte> all) ->
 
 auto HasTextureExtension(std::string_view fileName) -> bool
 {
-    static const char *const known[] = {"psb", "pmm", "mm", "cp", "tex", "dxt", "rgba", "paln", "dxt1", "dxt3", "img", "ftile", "btile", "chr", "part"};
+    static const char *const known[] = {"psb", "pmm", "mm", "cp", "tex", "dxt", "rgba", "paln", "dxt1", "dxt3", "img", "ftile", "btile", "chr", "part", "swl"};
     const std::string extension = ExtensionOf(fileName);
     return std::any_of(std::begin(known), std::end(known), [&](const char *k) { return extension == k; });
 }
@@ -563,6 +569,14 @@ auto DecodeTexture(const TextureEntry &entry, std::span<const std::byte> bytes, 
     {
     case Kind::NONE:
         return std::nullopt;
+    case Kind::SIN_WALL:
+    {
+        const auto texture = Dud::ReadSinWallTexture(bytes, bytes.size());
+        if (!texture)
+            return std::nullopt;
+        const auto &mip = texture->Mips.front();
+        return DecodedImage{mip.Width, mip.Height, Dud::DecodeSinWallMip(bytes, *texture, 0)};
+    }
     case Kind::WAD3_MIPTEX:
         return DecodeMipTex(b, nullptr);
     case Kind::WAD2_MIPTEX:
@@ -668,6 +682,21 @@ auto DecodeTexture(const TextureEntry &entry, std::span<const std::byte> bytes, 
     }
     }
     return std::nullopt;
+}
+
+auto DecodeSinWallTexture(std::span<const std::byte> bytes) -> std::optional<SinWallTexture>
+{
+    auto metadata = Dud::ReadSinWallTexture(bytes, bytes.size());
+    if (!metadata)
+        return std::nullopt;
+    SinWallTexture result;
+    for (std::size_t i = 0; i < metadata->Mips.size(); ++i)
+    {
+        const auto &mip = metadata->Mips[i];
+        result.Levels[i] = {mip.Width, mip.Height, Dud::DecodeSinWallMip(bytes, *metadata, i)};
+    }
+    result.Report = std::move(metadata->Report);
+    return result;
 }
 
 auto ParsePalette(std::span<const std::byte> bytes) -> std::optional<PaletteRgb>

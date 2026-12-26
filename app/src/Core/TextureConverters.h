@@ -41,6 +41,15 @@ struct TextureEntry
 /// The pixels of the entry; nullopt if the data is not what it should be, or a palette is needed and none is given.
 [[nodiscard]] auto DecodeTexture(const TextureEntry &entry, std::span<const std::byte> bytes, const PaletteRgb *palette) -> std::optional<DecodedImage>;
 
+/// A SiN wall texture contains four mipmaps, an embedded palette and surface parameters.
+struct SinWallTexture
+{
+    std::array<DecodedImage, 4> Levels;
+    std::string Report;
+};
+
+[[nodiscard]] auto DecodeSinWallTexture(std::span<const std::byte> bytes) -> std::optional<SinWallTexture>;
+
 /// A palette file: 768 bytes (6 bits per component as in Build's PALETTE.DAT, or 8 bits, only the first palette of PLAYPAL),
 /// or a JASC-PAL text file.
 [[nodiscard]] auto ParsePalette(std::span<const std::byte> bytes) -> std::optional<PaletteRgb>;

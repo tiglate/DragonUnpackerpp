@@ -7,6 +7,7 @@
 #include "Core/Converters.h"
 #include "Core/EntryNames.h"
 #include "Core/PngEncoder.h"
+#include "Core/SceneConverter.h"
 #include "Core/TypeIdentifier.h"
 
 #include <fstream>
@@ -34,6 +35,7 @@ auto Extractor::Run(std::span<const std::uint32_t> entries, const std::filesyste
     bool skipAll = false;
     const fs::path root = fs::absolute(destinationDirectory);
     NameAllocator allocator;
+    std::optional<SceneConverter> scenes; // made when the first model or map is converted
     std::optional<std::optional<PaletteRgb>> archivePalette; // looked for once, when a picture needs it
 
     for (const auto entry : entries)
@@ -70,13 +72,21 @@ auto Extractor::Run(std::span<const std::uint32_t> entries, const std::filesyste
                 wanted = wanted.substr(0, dot == std::string::npos ? wanted.size() : dot) + "." + converted->Extension;
             }
         }
-        else if (options.ConvertImages && _index.GetSize(entry) <= CONVERT_LIMIT)
+        else if ((options.ConvertImages || options.ConvertModels) && _index.GetSize(entry) <= CONVERT_LIMIT)
         {
             try
             {
                 const auto info = _archive.GetEntry(entry);
                 const TextureEntry texture{_archive.GetFormatId(), wanted, info.DataX, info.DataY};
-                if (IsTextureEntry(texture))
+                if (options.ConvertModels && SceneConverter::Handles(wanted))
+                {
+                    if (!scenes)
+                    {
+                        scenes.emplace(_archive, options.Source);
+                    }
+                    converted = scenes->Convert(entry, static_cast<std::size_t>(CONVERT_LIMIT));
+                }
+                else if (options.ConvertImages && IsTextureEntry(texture))
                 {
                     const auto data = _archive.ExtractToMemory(entry, static_cast<std::size_t>(CONVERT_LIMIT));
                     const PaletteRgb *palette = nullptr;
@@ -96,7 +106,7 @@ auto Extractor::Run(std::span<const std::uint32_t> entries, const std::filesyste
                         }
                     }
                 }
-                else if (IsConvertible(wanted))
+                else if (options.ConvertImages && IsConvertible(wanted))
                 {
                     const auto data = _archive.ExtractToMemory(entry, static_cast<std::size_t>(CONVERT_LIMIT));
                     converted = ConvertForExtraction(wanted, _archive.GetFormatId(), data);

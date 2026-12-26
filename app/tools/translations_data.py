@@ -350,6 +350,14 @@ TRANSLATIONS = {
         "Informe de la demo como JSON…", "Rapporto della demo come JSON…", "Rapport de la démo en JSON…",
         "Demo-Bericht als JSON…", "Raport dema jako JSON…", "Отчёт о демо в JSON…", "将演示报告导出为 JSON…",
         "デモのレポートを JSON に…", "تقرير التسجيل بتنسيق JSON…", "דוח ההקלטה כ־JSON…"),
+    "Model as OBJ…": (
+        "Modelo como OBJ…", "Modello come OBJ…", "Modèle en OBJ…", "Modell als OBJ…",
+        "Model jako OBJ…", "Модель в OBJ…", "将模型导出为 OBJ…", "モデルを OBJ に…",
+        "النموذج بتنسيق OBJ…", "מודל כ־OBJ…"),
+    "Model as glTF…": (
+        "Modelo como glTF…", "Modello come glTF…", "Modèle en glTF…", "Modell als glTF…",
+        "Model jako glTF…", "Модель в glTF…", "将模型导出为 glTF…", "モデルを glTF に…",
+        "النموذج بتنسيق glTF…", "מודל כ־glTF…"),
     "Resource report as JSON…": (
         "Informe del recurso como JSON…", "Rapporto della risorsa come JSON…", "Rapport de la ressource en JSON…",
         "Ressourcenbericht als JSON…", "Raport zasobu jako JSON…", "Отчёт о ресурсе в JSON…", "将资源报告导出为 JSON…",
@@ -481,6 +489,8 @@ TRANSLATIONS = {
 }
 
 PT_BR = {
+    "Model as OBJ…": "Modelo como OBJ…",
+    "Model as glTF…": "Modelo como glTF…",
     "Resource report as JSON…": "Relatório do recurso como JSON…",
     "Map entities as ENT…": "Entidades do mapa como ENT…",
     "Details": "Detalhes",
@@ -1150,4 +1160,26 @@ PT_BR.update({
     ' · HRF requires byte ranges in the original file': ' · O formato HRF exige intervalos de bytes no arquivo original',
     'No supported signatures found': 'Nenhuma assinatura compatível encontrada',
     'No assets passed validation': 'Nenhum recurso passou na validação',
+})
+
+# the extraction with the models as glTF
+TRANSLATIONS.update({
+    "Extract selected, models as glTF...": (
+        "Extraer seleccionados, modelos como glTF...", "Estrai selezionati, modelli come glTF...", "Extraire la sélection, modèles en glTF...", "Auswahl extrahieren, Modelle als glTF ...", "Wypakuj zaznaczone, modele jako glTF...",
+        "Извлечь выбранное, модели как glTF...", "提取所选项，模型保存为 glTF...", "選択項目を展開（モデルは glTF）...", "استخراج المحدد، النماذج بصيغة glTF...", "חלץ את הנבחרים, מודלים כ־glTF..."),
+    "Extract all, models as glTF...": (
+        "Extraer todo, modelos como glTF...", "Estrai tutto, modelli come glTF...", "Tout extraire, modèles en glTF...", "Alles extrahieren, Modelle als glTF ...", "Wypakuj wszystko, modele jako glTF...",
+        "Извлечь всё, модели как glTF...", "全部提取，模型保存为 glTF...", "すべて展開（モデルは glTF）...", "استخراج الكل، النماذج بصيغة glTF...", "חלץ הכול, מודלים כ־glTF..."),
+    "Extract the selection (models as glTF) to": (
+        "Extraer la selección (modelos como glTF) en", "Estrai la selezione (modelli come glTF) in", "Extraire la sélection (modèles en glTF) vers", "Auswahl (Modelle als glTF) extrahieren nach", "Wypakuj zaznaczenie (modele jako glTF) do",
+        "Извлечь выбранное (модели как glTF) в", "将所选项提取到（模型保存为 glTF）", "選択項目の展開先（モデルは glTF）", "استخراج المحدد (النماذج بصيغة glTF) إلى", "חלץ את הבחירה (מודלים כ־glTF) אל"),
+    "Extract everything (models as glTF) to": (
+        "Extraer todo (modelos como glTF) en", "Estrai tutto (modelli come glTF) in", "Tout extraire (modèles en glTF) vers", "Alles (Modelle als glTF) extrahieren nach", "Wypakuj wszystko (modele jako glTF) do",
+        "Извлечь всё (модели как glTF) в", "全部提取到（模型保存为 glTF）", "すべての展開先（モデルは glTF）", "استخراج الكل (النماذج بصيغة glTF) إلى", "חלץ הכול (מודלים כ־glTF) אל"),
+})
+PT_BR.update({
+    "Extract selected, models as glTF...": "Extrair selecionados, modelos como glTF...",
+    "Extract all, models as glTF...": "Extrair tudo, modelos como glTF...",
+    "Extract the selection (models as glTF) to": "Extrair a seleção (modelos como glTF) para",
+    "Extract everything (models as glTF) to": "Extrair tudo (modelos como glTF) para",
 })

@@ -8,6 +8,8 @@
 #include "Core/OutrageGraphics.h"
 #include "Core/OutrageModel.h"
 #include "Core/PngEncoder.h"
+#include "Core/PsdDecoder.h"
+#include "Core/TextureConverters.h"
 #include "Core/TgaDecoder.h"
 
 #include <algorithm>
@@ -37,7 +39,7 @@ auto ExtensionOf(const std::string &name) -> std::string
 auto IsConvertible(const std::string &fileName) -> bool
 {
     const auto extension = ExtensionOf(fileName);
-    return extension == "tga" || extension == "dds" || extension == "ogf" || extension == "oaf" || extension == "oof" || extension == "fnt";
+    return extension == "tga" || extension == "med" || extension == "psd" || extension == "swl" || extension == "dds" || extension == "ogf" || extension == "oaf" || extension == "oof" || extension == "fnt";
 }
 
 auto ConvertForExtraction(const std::string &fileName, const std::string &formatId, std::span<const std::byte> bytes) -> std::optional<ConvertedFile>
@@ -81,9 +83,23 @@ auto ConvertForExtraction(const std::string &fileName, const std::string &format
             image = MakeGlyphSheet(*font);
         }
     }
-    else if (extension == "tga")
+    else if (extension == "tga" || extension == "med")
     {
         image = DecodeTga(bytes);
+    }
+    else if (extension == "psd")
+    {
+        if (auto psd = DecodePsd(bytes))
+        {
+            image = std::move(psd->Composite);
+        }
+    }
+    else if (extension == "swl")
+    {
+        if (auto wall = DecodeSinWallTexture(bytes))
+        {
+            image = std::move(wall->Levels.front());
+        }
     }
     else if (extension == "dds")
     {

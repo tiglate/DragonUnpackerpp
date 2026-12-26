@@ -3,6 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include "Core/SinExport.h"
+#include "Core/ObjParser.h"
 
 #include "Core/PngEncoder.h"
 #include "Core/RigModel.h"
@@ -230,6 +231,14 @@ auto ExportSinObj(const RigScene &scene, double seconds) -> std::string
         text += '\n';
     }
     return text;
+}
+
+auto ExportMesh(const Mesh &mesh, bool gltf) -> std::string
+{
+    RigScene scene;
+    scene.Positions = mesh.Positions;
+    scene.Indices = mesh.Triangles;
+    return gltf ? ExportSinGltf(scene) : ExportSinObj(scene, 0);
 }
 
 auto ExportSinGltf(const RigScene &scene) -> std::string

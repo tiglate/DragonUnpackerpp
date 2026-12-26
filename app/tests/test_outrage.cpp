@@ -4,10 +4,12 @@
 
 // Synthetic files built from the layouts of the Descent 3 format specification.
 
+#include "Core/ArchiveIndex.h"
+#include "Core/Extractor.h"
 #include "Core/OutrageGraphics.h"
 #include "Core/OutrageModel.h"
-
-#include "ThirdParty/doctest.h"
+#include "Core/RigModel.h"
+#include "TestSupport.h"
 
 #include <cstring>
 #include <string>
@@ -289,7 +291,89 @@ auto Model(unsigned version) -> Bytes
     Chunk(m, "IDTA", Bytes(5)); // skipped
     return m;
 }
+
+class HogFixture : public Dup::Dudi7::IArchive
+{
+  public:
+    std::vector<std::pair<std::string, Bytes>> Entries;
+    auto GetEntryCount() const -> std::int64_t override
+    {
+        return static_cast<std::int64_t>(Entries.size());
+    }
+    auto GetFormatId() const -> const std::string & override
+    {
+        static const std::string format = "HOG2";
+        return format;
+    }
+    auto GetDirSeparator() const -> const std::string & override
+    {
+        static const std::string separator;
+        return separator;
+    }
+    auto GetEntry(std::int64_t index) const -> Dup::Dudi7::EntryInfo override
+    {
+        const auto &[name, bytes] = Entries.at(static_cast<std::size_t>(index));
+        return {name, 0, static_cast<std::int64_t>(bytes.size())};
+    }
+    auto Extract(std::int64_t index, const std::function<bool(std::span<const std::byte>)> &sink) const -> int override
+    {
+        return sink(Entries.at(static_cast<std::size_t>(index)).second) ? DUDI7_OK : DUDI7_ERR_CANCELLED;
+    }
+};
 } // namespace
+
+TEST_CASE("OOF: the extraction with conversion gives glTF scenes with the textures of the archive")
+{
+    HogFixture archive;
+    archive.Entries.emplace_back("ship.OOF", Model(2300));
+    archive.Entries.emplace_back("WALL.ogf", Ogf(122, 2, 2, 1, {3, 0x00, 0xFC, 0, 0x00, 0x00}));
+    auto damaged = Model(2300);
+    damaged.resize(40);
+    archive.Entries.emplace_back("damaged.oof", damaged);
+    const auto index = ArchiveIndex::Build(archive);
+    const Extractor extractor(archive, index);
+    const std::vector<std::uint32_t> entries{0, 1, 2};
+
+    const Dup::Tests::TempDirectory converted;
+    ExtractOptions options;
+    options.ConvertModels = true;
+    auto stats = extractor.Run(entries, converted.GetPath(), {}, options);
+    CHECK(stats.Extracted == 3);
+    CHECK(stats.Failed == 0);
+    const auto scene = ParseRigGltf(Dup::Tests::ReadFile(converted.GetPath() / "ship.gltf"));
+    REQUIRE(scene);
+    CHECK(scene->Indices.size() == 6); // the textured triangle and the flat one
+    bool textured = false;
+    for (const auto &part : scene->Parts)
+        textured = textured || (part.Texture && part.Texture->Width == 2 && part.Texture->Height == 2);
+    CHECK(textured);
+    CHECK_FALSE(std::filesystem::exists(converted.GetPath() / "ship.OOF"));
+    CHECK(std::filesystem::exists(converted.GetPath() / "WALL.ogf")); // the images are another option
+    // what cannot be converted is written as it is
+    CHECK(Dup::Tests::ReadFile(converted.GetPath() / "damaged.oof").size() == damaged.size());
+
+    // the images alone: PNG, and the models as plain OBJ
+    const Dup::Tests::TempDirectory images;
+    options.ConvertModels = false;
+    options.ConvertImages = true;
+    stats = extractor.Run(entries, images.GetPath(), {}, options);
+    CHECK(stats.Extracted == 3);
+    CHECK(std::filesystem::exists(images.GetPath() / "WALL.png"));
+    CHECK(std::filesystem::exists(images.GetPath() / "ship.obj"));
+    CHECK_FALSE(std::filesystem::exists(images.GetPath() / "ship.gltf"));
+
+    const Dup::Tests::TempDirectory both;
+    options.ConvertModels = true;
+    stats = extractor.Run(entries, both.GetPath(), {}, options);
+    CHECK(stats.Extracted == 3);
+    CHECK(std::filesystem::exists(both.GetPath() / "WALL.png"));
+    CHECK(std::filesystem::exists(both.GetPath() / "ship.gltf"));
+
+    const Dup::Tests::TempDirectory raw;
+    stats = extractor.Run(entries, raw.GetPath());
+    CHECK(stats.Extracted == 3);
+    CHECK(Dup::Tests::ReadFile(raw.GetPath() / "ship.OOF").size() == archive.Entries[0].second.size());
+}
 
 TEST_CASE("OOF: geometry, textures and OBJ export")
 {

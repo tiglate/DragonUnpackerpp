@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace Dup::Core
@@ -44,4 +45,7 @@ struct SinAnimation
 /// SAM supplies decoded positions in SiN's coordinate system. Times are the
 /// recorded values, including nonascending times in some shipped animations.
 [[nodiscard]] auto ParseSinSam(std::span<const std::byte> bytes) -> std::optional<SinAnimation>;
+
+/// JSON with what one of these files holds alone (for the parts whose companion is not in the game); empty when it is damaged.
+[[nodiscard]] auto DescribeSinModelPart(std::span<const std::byte> bytes) -> std::string;
 } // namespace Dup::Core

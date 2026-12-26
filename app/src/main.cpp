@@ -4,7 +4,7 @@
 
 // Command line (test hooks, for the tests):
 //   dragonunpacker [--plugin=FILE] [--settings=FILE] [--theme=system|dark|light] [--open=FILE | --rip=FILE] [--folder=a/b] [--select=NAME] [--right-click=NAME [--print-entry-menu]] [--view-drag=BUTTON,DX,DY] [--view-key=K] [--view-button=ICON] [--palette=NAME]
-//                  [--filter=TEXT [--search-all]] [--type=EXTENSION] [--model-pose=U] [--model-animation=N] [--screenshot-delay=MS] [--workspace=default|browse|preview] [--recursive] [--thumbnails] [--sort=COLUMN|-COLUMN] [--identify] [--create-list=FILE --list-template=text-list|text-db|xml-db|homepage|NAME] [--extract-all=DIR [--convert-images | --tool=NAME] | --extract-selected=DIR] [--screenshot=FILE.png] [--quit]
+//                  [--filter=TEXT [--search-all]] [--type=EXTENSION] [--model-pose=U] [--model-animation=N] [--screenshot-delay=MS] [--workspace=default|browse|preview] [--recursive] [--thumbnails] [--sort=COLUMN|-COLUMN] [--identify] [--create-list=FILE --list-template=text-list|text-db|xml-db|homepage|NAME] [--extract-all=DIR [--convert-images] [--convert-models] [--tool=NAME] | --extract-selected=DIR] [--screenshot=FILE.png] [--quit]
 //   dragonunpacker --benchmark=FILE [--plugin=FILE]     (no window: prints the timings and exits)
 
 #include "Core/AppSettings.h"
@@ -435,17 +435,19 @@ int main(int argc, char **argv)
     int exitCode = 0;
     if (const auto directory = ArgumentValue(argc, argv, "extract-all"); !directory.empty())
     {
-        std::shared_ptr<const Dup::Core::ExternalTool> tool;
+        Dup::Core::ExtractOptions options;
+        options.ConvertImages = HasFlag(argc, argv, "convert-images");
+        options.ConvertModels = HasFlag(argc, argv, "convert-models");
         if (const auto toolName = ArgumentValue(argc, argv, "tool"); !toolName.empty())
         {
-            tool = window->FindTool(toolName);
-            if (tool == nullptr)
+            options.Tool = window->FindTool(toolName);
+            if (options.Tool == nullptr)
             {
                 spdlog::error("no usable tool named {}", toolName);
                 return 2;
             }
         }
-        window->ExtractAllTo(QString::fromStdString(directory), HasFlag(argc, argv, "convert-images"), std::move(tool));
+        window->ExtractAllTo(QString::fromStdString(directory), std::move(options));
         exitCode = window->WaitForJobs() == 0 ? 0 : 1;
     }
     else if (const auto selected = ArgumentValue(argc, argv, "extract-selected"); !selected.empty())
