@@ -27,6 +27,7 @@ Dragon UnPACKer++ is free software under the [Mozilla Public License 2.0](LICENS
 ## Features
 
 - **Browse** archives with a folder tree and a sortable table (details or thumbnails), filter by name and by type (a list of every type in the archive, with counts), search a whole archive, folder history, recent files, drag and drop in (open) and out (extract).
+- **Open a folder** (File > Open folder, Ctrl+Shift+O, or drop one on the window): its files are shown as a tree in the Explorer panel, a double click opens one. The folder is opened again at the next start.
 - **Preview** images (TGA, DDS with BC1 to BC7, PNG, JPEG, GIF, BMP, WebP), 3D meshes (OBJ), sounds (WAV, Ogg, MP3), text and a hex dump of anything else. Previews run in worker threads and never block the window.
 - **Extract** selected entries or whole archives as background jobs with progress, cancel and a conflict policy; optionally convert images to PNG; export the entry list as CSV, JSON or text. Every name written to disk is sanitized, so a hostile archive cannot write outside the destination.
 - **Game-engine assets**: Unity asset bundles and serialized files expose the original bytes of each serialized object under `objects/Raw`, alongside exports for supported textures, sprites, cubemaps, meshes, sounds, text, and fonts. The app also opens FMOD banks, XNA `.xnb` files, XACT wave banks, and GameMaker data files. [Unity coverage](docs/UNITY_COVERAGE.md)
@@ -117,6 +118,7 @@ On a machine that is busy (antivirus scanning freshly built programs), the first
 ```
 dragonunpacker [archive]
     --open=FILE --folder=a/b --select=NAME      open an archive and select something
+    --open-folder=DIR                           show the files of a folder in the Explorer panel
     --extract-all=DIR | --extract-selected=DIR   extract and exit (with --quit)
     --convert-images  --convert-models           with --extract-all: images as PNG, models as glTF
     --theme=system|dark|light  --settings=FILE  appearance and settings file

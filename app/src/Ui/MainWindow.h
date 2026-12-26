@@ -42,6 +42,7 @@ class QTreeView;
 namespace Dup::Ui
 {
 class ArchiveTableModel;
+class ExplorerPanel;
 class FolderTreeModel;
 class ImageViewer;
 class JobsPanel;
@@ -60,6 +61,10 @@ class MainWindow : public QMainWindow
 
     /// Opens an archive; returns false (and shows the error) when no format recognizes it.
     auto OpenArchive(const QString &path) -> bool;
+    /// Shows a directory of the disk in the Explorer panel; returns false (and shows the error) when it cannot be read.
+    auto OpenFolder(const QString &directory) -> bool;
+    /// Test hook: a double click on a file of the Explorer panel (path relative to its folder); true when it is the shown archive after it.
+    auto TestExplorerOpen(const QString &relativePath) -> bool;
     /// Scans a file with the HyperRipper (all types, no dialog) and opens the finds; for the command line.
     auto OpenRipped(const QString &path) -> bool;
     /// A HyperRipper file (.hrf): the finds of an earlier scan, opened on the file that was scanned.
@@ -121,6 +126,8 @@ class MainWindow : public QMainWindow
 
   private slots:
     void OnOpenTriggered();
+    void OnOpenFolderTriggered();
+    void OnCloseFolder();
     void OnFolderChanged();
     void OnEntryChanged();
     void OnExtractSelected();
@@ -165,7 +172,11 @@ class MainWindow : public QMainWindow
     void PreviewEntry(std::uint32_t entry);
     /// -1 to show the pictures with their own colours again.
     void SetPreviewPalette(std::int64_t entry);
+    auto AddExplorerToLayout(const QByteArray &state) -> QByteArray;
     void CloseArchive();
+    /// A directory in the Explorer panel, a file as an archive.
+    void OpenPath(const QString &path);
+    void ShowError(const QString &title, const QString &message);
     auto ExtractForDrag(const std::vector<std::uint32_t> &entries) -> QList<QUrl>;
     void SelectFolder(std::uint32_t folder, bool recordHistory);
     [[nodiscard]] auto OpenFilter() const -> QString;
@@ -191,6 +202,8 @@ class MainWindow : public QMainWindow
     QLabel *_statusEntries;
     QLabel *_statusZoom;
     JobsPanel *_jobs;
+    ExplorerPanel *_explorer;
+    QAction *_closeFolder{nullptr};
     QMenu *_recentMenu{nullptr};
     QByteArray _defaultLayout;
     std::unique_ptr<QTemporaryDir> _dragDirectory; // the files of the last drag out of the window

@@ -22,6 +22,7 @@ TEST_CASE("AppSettings keeps the recent files, the directories and the layout")
     settings.AddRecent("/tmp/file12");
     settings.LastOpenDirectory = "/tmp/a b";
     settings.LastExtractDirectory = "/tmp/out";
+    settings.OpenFolder = "/tmp/game files";
     settings.Theme = "light";
     settings.Layout["geometry"] = "AAEC/w==";
     settings.Language = "pt_BR";
@@ -40,6 +41,7 @@ TEST_CASE("AppSettings keeps the recent files, the directories and the layout")
     CHECK(reloaded.GetRecent() == settings.GetRecent());
     CHECK(reloaded.LastOpenDirectory == "/tmp/a b");
     CHECK(reloaded.LastExtractDirectory == "/tmp/out");
+    CHECK(reloaded.OpenFolder == "/tmp/game files");
     CHECK(reloaded.Theme == "light");
     CHECK(reloaded.Layout["geometry"] == "AAEC/w==");
     CHECK(reloaded.Language == "pt_BR");

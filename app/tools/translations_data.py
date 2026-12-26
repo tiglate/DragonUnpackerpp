@@ -1185,3 +1185,36 @@ PT_BR.update({
     "Extract the selection (models as glTF) to": "Extrair a seleção (modelos como glTF) para",
     "Extract everything (models as glTF) to": "Extrair tudo (modelos como glTF) para",
 })
+
+# the explorer (the files of a folder of the disk as a tree)
+TRANSLATIONS.update({
+    "Explorer": ("Explorador", "Esplora", "Explorateur", "Explorer", "Eksplorator", "Проводник", "资源管理器", "エクスプローラー", "المستكشف", "סייר"),
+    "Open folder...": (
+        "Abrir carpeta...", "Apri cartella...", "Ouvrir un dossier...", "Ordner öffnen ...", "Otwórz folder...",
+        "Открыть папку...", "打开文件夹...", "フォルダーを開く...", "فتح مجلد...", "פתח תיקייה..."),
+    "Open folder": (
+        "Abrir carpeta", "Apri cartella", "Ouvrir un dossier", "Ordner öffnen", "Otwórz folder",
+        "Открыть папку", "打开文件夹", "フォルダーを開く", "فتح مجلد", "פתח תיקייה"),
+    "Close folder": (
+        "Cerrar carpeta", "Chiudi cartella", "Fermer le dossier", "Ordner schließen", "Zamknij folder",
+        "Закрыть папку", "关闭文件夹", "フォルダーを閉じる", "إغلاق المجلد", "סגור תיקייה"),
+    "No folder is open": (
+        "No hay ninguna carpeta abierta", "Nessuna cartella aperta", "Aucun dossier ouvert", "Kein Ordner geöffnet", "Żaden folder nie jest otwarty",
+        "Папка не открыта", "未打开文件夹", "フォルダーが開かれていません", "لا يوجد مجلد مفتوح", "אין תיקייה פתוחה"),
+    "Copy path": (
+        "Copiar ruta", "Copia percorso", "Copier le chemin", "Pfad kopieren", "Kopiuj ścieżkę",
+        "Копировать путь", "复制路径", "パスをコピー", "نسخ المسار", "העתק נתיב"),
+    "Cannot open the folder %1": (
+        "No se puede abrir la carpeta %1", "Impossibile aprire la cartella %1", "Impossible d'ouvrir le dossier %1", "Der Ordner %1 kann nicht geöffnet werden", "Nie można otworzyć folderu %1",
+        "Не удаётся открыть папку %1", "无法打开文件夹 %1", "フォルダー %1 を開けません", "تعذّر فتح المجلد %1", "לא ניתן לפתוח את התיקייה %1"),
+})
+PT_BR.update({
+    "Explorer": "Explorador",
+    "Open": "Abrir",
+    "Open folder...": "Abrir pasta...",
+    "Open folder": "Abrir pasta",
+    "Close folder": "Fechar pasta",
+    "No folder is open": "Nenhuma pasta aberta",
+    "Copy path": "Copiar caminho",
+    "Cannot open the folder %1": "Não foi possível abrir a pasta %1",
+})

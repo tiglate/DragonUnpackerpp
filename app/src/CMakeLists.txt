@@ -65,6 +65,7 @@ add_executable(dragonunpacker
     ${RESOURCE_FILES}
     Ui/AboutDialog.cpp
     Ui/ArchiveTableModel.cpp
+    Ui/ExplorerPanel.cpp
     Ui/FolderTreeModel.cpp
     Ui/HyperRipperDialog.cpp
     Ui/MpegOptionsDialog.cpp
