@@ -76,7 +76,7 @@ TEST_CASE("SiN SWL wall textures have four embedded-palette mipmaps")
     for (std::size_t i = 0; i < widths.size(); ++i)
     {
         put(1100 + i * 4, static_cast<std::uint32_t>(bytes.size()));
-        bytes.insert(bytes.end(), widths[i] * heights[i], 255);
+        bytes.insert(bytes.end(), std::size_t{widths[i]} * heights[i], 255);
         bytes.back() = 7;
     }
     const TextureEntry entry{"SIN", "textures/wall.SWL"};
