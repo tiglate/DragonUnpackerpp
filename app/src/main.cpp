@@ -3,7 +3,7 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 // Command line (test hooks, for the tests):
-//   dragonunpacker [--plugin=FILE] [--settings=FILE] [--theme=system|dark|light] [--open=FILE | --rip=FILE] [--folder=a/b] [--select=NAME] [--right-click=NAME [--print-entry-menu]] [--view-drag=BUTTON,DX,DY] [--view-key=K] [--view-button=ICON] [--palette=NAME]
+//   dragonunpacker [--plugin=FILE] [--settings=FILE] [--theme=system|dark|light] [--open-folder=DIR [--explorer-open=PATH]] [--open=FILE | --rip=FILE] [--folder=a/b] [--select=NAME] [--right-click=NAME [--print-entry-menu]] [--view-drag=BUTTON,DX,DY] [--view-key=K] [--view-button=ICON] [--palette=NAME]
 //                  [--filter=TEXT [--search-all]] [--type=EXTENSION] [--model-pose=U] [--model-animation=N] [--screenshot-delay=MS] [--workspace=default|browse|preview] [--recursive] [--thumbnails] [--sort=COLUMN|-COLUMN] [--identify] [--create-list=FILE --list-template=text-list|text-db|xml-db|homepage|NAME] [--extract-all=DIR [--convert-images] [--convert-models] [--tool=NAME] | --extract-selected=DIR] [--screenshot=FILE.png] [--quit]
 //   dragonunpacker --benchmark=FILE [--plugin=FILE]     (no window: prints the timings and exits)
 
@@ -274,6 +274,16 @@ int main(int argc, char **argv)
         return Dup::Tests::TestDockLayout(*window) ? 0 : 1;
     }
 #endif
+    if (const auto directory = ArgumentValue(argc, argv, "open-folder"); !directory.empty() && !window->OpenFolder(QString::fromStdString(directory)))
+    {
+        return 2;
+    }
+    // --explorer-open=PATH: a double click on that file of the folder (path relative to it)
+    if (const auto file = ArgumentValue(argc, argv, "explorer-open"); !file.empty() && !window->TestExplorerOpen(QString::fromStdString(file)))
+    {
+        spdlog::error("{} was not opened from the explorer", file);
+        return 2;
+    }
     const auto openFile = ArgumentValue(argc, argv, "open");
     if (!openFile.empty())
     {

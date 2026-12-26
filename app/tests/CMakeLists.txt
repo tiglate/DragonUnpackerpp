@@ -167,3 +167,30 @@ endforeach()
 add_test(NAME ui_identify
          COMMAND dragonunpacker --settings=${CMAKE_CURRENT_BINARY_DIR}/ui_settings.ini --open=${FIXTURES_DIR}/test.pak --identify --quit)
 set_tests_properties(ui_identify PROPERTIES FIXTURES_REQUIRED fixtures ENVIRONMENT "${APP_ENV}" TIMEOUT 60 PASS_REGULAR_EXPRESSION "hello.txt\ttext\t")
+
+# the Explorer panel: a file of an open folder opened from its tree (in a sub-folder too), then the folder of the last run
+set(EXPLORER_DIR ${CMAKE_CURRENT_BINARY_DIR}/explorer)
+add_test(NAME ui_explorer_prepare
+         COMMAND ${CMAKE_COMMAND} -DFIXTURES=${FIXTURES_DIR} -DOUT=${EXPLORER_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/prepare_explorer.cmake)
+set_tests_properties(ui_explorer_prepare PROPERTIES FIXTURES_REQUIRED fixtures FIXTURES_SETUP explorer)
+add_test(NAME ui_explorer_open
+         COMMAND dragonunpacker --settings=${EXPLORER_DIR}/ui.ini --open-folder=${EXPLORER_DIR}/game --explorer-open=data/test.pak
+                 --screenshot=${CMAKE_CURRENT_BINARY_DIR}/ui_explorer.png --quit)
+set_tests_properties(ui_explorer_open PROPERTIES FIXTURES_REQUIRED "fixtures;explorer" FIXTURES_SETUP explorer_saved ENVIRONMENT "${APP_ENV}" TIMEOUT 60)
+add_test(NAME ui_explorer_restored
+         COMMAND dragonunpacker --settings=${EXPLORER_DIR}/ui.ini --explorer-open=data/test.pak --quit)
+set_tests_properties(ui_explorer_restored PROPERTIES FIXTURES_REQUIRED explorer_saved ENVIRONMENT "${APP_ENV}" TIMEOUT 60)
+# a file that is not an archive leaves the shown archive open: its entries are the ones identified
+add_test(NAME ui_open_failure_keeps_archive
+         COMMAND dragonunpacker --settings=${EXPLORER_DIR}/keep.ini --open-folder=${EXPLORER_DIR}/game --explorer-open=data/test.pak
+                 --open=${EXPLORER_DIR}/game/unknown.zzz --identify --quit)
+set_tests_properties(ui_open_failure_keeps_archive PROPERTIES FIXTURES_REQUIRED "fixtures;explorer" ENVIRONMENT "${APP_ENV}" TIMEOUT 60
+                     PASS_REGULAR_EXPRESSION "hello.txt\ttext\t")
+add_test(NAME ui_open_folder_missing
+         COMMAND dragonunpacker --settings=${CMAKE_CURRENT_BINARY_DIR}/ui_missing.ini --open-folder=/nonexistent/folder --quit)
+set_tests_properties(ui_open_folder_missing PROPERTIES ENVIRONMENT "${APP_ENV}" TIMEOUT 60 WILL_FAIL TRUE)
+# a start with a layout saved before the Explorer panel existed. Moving a dock after restoreState crashed here, but only on
+# Wayland: run it also with "-platform wayland" after a change of the docks (freed memory is overwritten to show such errors)
+add_test(NAME ui_old_layout
+         COMMAND dragonunpacker --settings=${EXPLORER_DIR}/old_layout.ini --open-folder=${EXPLORER_DIR}/game --quit)
+set_tests_properties(ui_old_layout PROPERTIES FIXTURES_REQUIRED explorer ENVIRONMENT "${APP_ENV};MALLOC_PERTURB_=165" TIMEOUT 60)

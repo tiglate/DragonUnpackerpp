@@ -104,6 +104,10 @@ void AppSettings::Load()
         {
             LastExtractDirectory = value;
         }
+        else if (section == "Paths" && key == "OpenFolder")
+        {
+            OpenFolder = value;
+        }
         else if (section == "Appearance" && key == "Theme")
         {
             Theme = value == "light" || value == "dark" ? value : "system";
@@ -187,7 +191,7 @@ auto AppSettings::Save() const -> bool
     {
         return false;
     }
-    stream << "[Paths]\nLastOpenDir=" << LastOpenDirectory << "\nLastExtractDir=" << LastExtractDirectory << "\n\n";
+    stream << "[Paths]\nLastOpenDir=" << LastOpenDirectory << "\nLastExtractDir=" << LastExtractDirectory << "\nOpenFolder=" << OpenFolder << "\n\n";
     stream << "[Appearance]\nTheme=" << Theme << "\n\n";
     stream << "[General]\nLanguage=" << Language << "\nDefaultView=" << DefaultView << "\nThumbnailSize=" << ThumbnailSize << "\nAddDetectedExtension=" << (AddDetectedExtension ? 1 : 0) << "\nToolsDirectory=" << ToolsDirectory << "\nTemplatesDirectory=" << TemplatesDirectory << "\n\n";
     stream << "[Preview]\nImageMegabytes=" << PreviewImageMegabytes << "\nTextKilobytes=" << PreviewTextKilobytes << "\nPalettePath=" << PalettePath << "\n\n";

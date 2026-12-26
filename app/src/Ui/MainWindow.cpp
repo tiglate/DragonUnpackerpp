@@ -12,6 +12,7 @@
 #include "Core/PreviewWorker.h"
 #include "Ui/AboutDialog.h"
 #include "Ui/ArchiveTableModel.h"
+#include "Ui/ExplorerPanel.h"
 #include "Ui/FolderTreeModel.h"
 #include "Core/EntryListExport.h"
 #include "Core/Extractor.h"
@@ -124,7 +125,8 @@ auto EndsWithNoCase(std::string_view text, std::string_view suffix) -> bool
 MainWindow::MainWindow(Core::DriverHost &driverHost, Core::AppSettings &settings)
     : _driverHost(driverHost), _settings(settings), _tableModel(new ArchiveTableModel(this)), _treeModel(new FolderTreeModel(this)), _table(new QTableView(this)),
       _tree(new QTreeView(this)), _preview(new PreviewPanel(this)), _inspector(new QPlainTextEdit(this)),
-      _console(new QPlainTextEdit(this)), _statusEntries(new QLabel(this)), _statusZoom(new QLabel(this)), _jobs(new JobsPanel(this))
+      _console(new QPlainTextEdit(this)), _statusEntries(new QLabel(this)), _statusZoom(new QLabel(this)), _jobs(new JobsPanel(this)),
+      _explorer(new ExplorerPanel(this))
 {
     setWindowTitle("Dragon UnPACKer++");
     resize(1500, 900);
@@ -282,16 +284,26 @@ MainWindow::MainWindow(Core::DriverHost &driverHost, Core::AppSettings &settings
         menu.exec(_tree->viewport()->mapToGlobal(position));
     });
 
+    connect(_explorer, &ExplorerPanel::FileActivated, this, &MainWindow::OpenArchive);
+    connect(_explorer, &ExplorerPanel::OpenFolderRequested, this, &MainWindow::OnOpenFolderTriggered);
+
     layout()->activate();
     _defaultLayout = saveState();
+    QByteArray state;
+    if (const auto saved = _settings.Layout.find("state"); saved != _settings.Layout.end())
+    {
+        state = AddExplorerToLayout(QByteArray::fromBase64(QByteArray::fromStdString(saved->second)));
+    }
     if (const auto geometry = _settings.Layout.find("geometry"); geometry != _settings.Layout.end())
     {
         restoreGeometry(QByteArray::fromBase64(QByteArray::fromStdString(geometry->second)));
     }
-    if (const auto state = _settings.Layout.find("state"); state != _settings.Layout.end())
+    if (!state.isEmpty())
     {
-        restoreState(QByteArray::fromBase64(QByteArray::fromStdString(state->second)));
+        restoreState(state); // the last change of the docks before the window is shown: see AddExplorerToLayout
     }
+    // the folder of the last run; one that is not there now (a disk that is not mounted) is kept in the settings
+    _closeFolder->setEnabled(_explorer->SetFolder(QString::fromStdString(_settings.OpenFolder)));
 
     if (_driverHost.IsLoaded())
     {
@@ -332,6 +344,33 @@ MainWindow::MainWindow(Core::DriverHost &driverHost, Core::AppSettings &settings
     }
 }
 
+/// A layout saved before the Explorer panel existed, with the panel (hidden) above the Hierarchy; Qt would put it last. Other
+/// layouts are returned as they are. To be called before restoreGeometry, and its result given to restoreState: Qt keeps a
+/// copy of a restored layout to apply it again when a maximized window is shown, and moving a dock deletes items of that copy.
+auto MainWindow::AddExplorerToLayout(const QByteArray &state) -> QByteArray
+{
+    QByteArray name; // the names are UTF-16, big endian, in the saved state
+    for (const char c : QByteArray("dockExplorer"))
+    {
+        name.append('\0').append(c);
+    }
+    if (state.contains(name) || !restoreState(state))
+    {
+        return state;
+    }
+    auto *explorer = findChild<QDockWidget *>("dockExplorer");
+    auto *hierarchy = findChild<QDockWidget *>("dockHierarchy");
+    if (hierarchy->isFloating() || dockWidgetArea(hierarchy) != Qt::LeftDockWidgetArea)
+    {
+        return state;
+    }
+    const bool shown = !hierarchy->isHidden();
+    splitDockWidget(explorer, hierarchy, Qt::Vertical);
+    explorer->hide();
+    hierarchy->setVisible(shown);
+    return saveState();
+}
+
 MainWindow::~MainWindow()
 {
     _thumbnailWorker.reset();
@@ -344,8 +383,11 @@ void MainWindow::BuildMenus()
     auto *fileMenu = menuBar()->addMenu(tr("&File"));
     auto *open = fileMenu->addAction(tr("&Open..."), this, &MainWindow::OnOpenTriggered);
     open->setShortcut(QKeySequence::Open);
+    auto *openFolder = fileMenu->addAction(tr("Open &folder..."), this, &MainWindow::OnOpenFolderTriggered);
+    openFolder->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O));
     _recentMenu = fileMenu->addMenu(tr("Open &recent"));
     RebuildRecentMenu();
+    _closeFolder = fileMenu->addAction(tr("&Close folder"), this, &MainWindow::OnCloseFolder);
     fileMenu->addSeparator();
     auto *extractSelected = fileMenu->addAction(tr("&Extract selected..."), this, &MainWindow::OnExtractSelected);
     extractSelected->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_E));
@@ -424,7 +466,7 @@ void MainWindow::BuildMenus()
     auto *optionsAction = toolsMenu->addAction(tr("&Options..."), this, &MainWindow::OnOptions);
     optionsAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Comma));
 
-    BuildToolBar({{open, "open"}, {extractSelected, "extract"}, {extractAll, "extract-all"}, {nullptr, ""}, {details, "details"}, {thumbnails, "thumbnails"},
+    BuildToolBar({{open, "file"}, {openFolder, "open"}, {extractSelected, "extract"}, {extractAll, "extract-all"}, {nullptr, ""}, {details, "details"}, {thumbnails, "thumbnails"},
                   {nullptr, ""}, {back, "back"}, {forward, "forward"}, {up, "up"}, {nullptr, ""}, {ripper, "hyperripper"}, {optionsAction, "options"}});
 
     auto *helpMenu = menuBar()->addMenu(tr("&Help"));
@@ -504,6 +546,7 @@ void MainWindow::BuildDocks(QMenu &viewMenu)
     viewerLayout->addWidget(dockButton, 0, Qt::AlignRight);
     viewerLayout->addWidget(_preview, 1);
 
+    auto *explorer = addDock(new QDockWidget(tr("Explorer"), this), "dockExplorer", _explorer, Qt::LeftDockWidgetArea);
     auto *hierarchy = addDock(new QDockWidget(tr("Hierarchy"), this), "dockHierarchy", _tree, Qt::LeftDockWidgetArea);
     auto *viewer = addDock(new ViewerDock(tr("Viewer"), this), "dockViewer", viewerPanel, Qt::RightDockWidgetArea);
     connect(viewer, &QDockWidget::topLevelChanged, dockButton, &QToolButton::setVisible);
@@ -514,6 +557,7 @@ void MainWindow::BuildDocks(QMenu &viewMenu)
     console->raise();
     _inspector->setReadOnly(true);
     hierarchy->setMinimumWidth(220);
+    explorer->hide(); // shown when a folder is opened
     viewer->setMinimumWidth(380);
     resizeDocks({hierarchy, viewer}, {260, 520}, Qt::Horizontal);
     resizeDocks({viewer, inspector}, {560, 200}, Qt::Vertical);
@@ -526,12 +570,13 @@ void MainWindow::BuildDocks(QMenu &viewMenu)
     workspaces->addAction(tr("&Preview (entries, viewer, inspector)"), this, [this] { ApplyWorkspace("preview"); });
     auto *resetLayout = viewMenu.addAction(tr("&Reset Layout"), this, [this, console] {
         restoreState(_defaultLayout);
+        findChild<QDockWidget *>("dockExplorer")->setVisible(!_explorer->GetFolder().isEmpty());
         console->raise();
     });
     resetLayout->setObjectName("resetLayout");
     auto *dockPanels = viewMenu.addMenu(tr("&Dock Panels"));
     viewMenu.addSeparator();
-    for (auto *dock : {hierarchy, viewer, inspector, console, jobs})
+    for (auto *dock : {explorer, hierarchy, viewer, inspector, console, jobs})
     {
         viewMenu.addAction(dock->toggleViewAction());
         auto *redock = dockPanels->addAction(dock->windowTitle(), dock, [dock] { RedockPanel(*dock); });
@@ -680,7 +725,7 @@ void MainWindow::RebuildRecentMenu()
     for (const auto &file : _settings.GetRecent())
     {
         const auto path = QString::fromStdString(file);
-        _recentMenu->addAction(path, this, [this, path] { OpenArchive(path); });
+        _recentMenu->addAction(path, this, [this, path] { OpenPath(path); });
     }
     _recentMenu->setEnabled(!_settings.GetRecent().empty());
     if (!_settings.GetRecent().empty())
@@ -699,6 +744,82 @@ void MainWindow::OnOpenTriggered()
     if (!path.isEmpty())
     {
         OpenArchive(path);
+    }
+}
+
+void MainWindow::OnOpenFolderTriggered()
+{
+    const QString start = _explorer->GetFolder().isEmpty() ? QString::fromStdString(_settings.LastOpenDirectory) : _explorer->GetFolder();
+    const QString directory = QFileDialog::getExistingDirectory(this, tr("Open folder"), start);
+    if (!directory.isEmpty())
+    {
+        OpenFolder(directory);
+    }
+}
+
+void MainWindow::OnCloseFolder()
+{
+    _explorer->CloseFolder();
+    _settings.OpenFolder.clear();
+    _closeFolder->setEnabled(false);
+    findChild<QDockWidget *>("dockExplorer")->hide();
+}
+
+auto MainWindow::OpenFolder(const QString &directory) -> bool
+{
+    if (!_explorer->SetFolder(directory))
+    {
+        spdlog::error("cannot open the folder {}", directory.toStdString());
+        ShowError(tr("Open folder"), tr("Cannot open the folder %1").arg(directory));
+        return false;
+    }
+    const std::string folder = _explorer->GetFolder().toStdString();
+    _settings.OpenFolder = folder;
+    _settings.LastOpenDirectory = folder;
+    _settings.AddRecent(folder);
+    RebuildRecentMenu();
+    _closeFolder->setEnabled(true);
+    auto *dock = findChild<QDockWidget *>("dockExplorer");
+    if (dock->isHidden())
+    {
+        dock->show();
+        resizeDocks({dock, findChild<QDockWidget *>("dockHierarchy")}, {1, 1}, Qt::Vertical); // half of the column each
+    }
+    dock->raise();
+    if (_source != nullptr)
+    {
+        _explorer->Reveal(QString::fromStdString(_source->GetPath().string()));
+    }
+    return true;
+}
+
+void MainWindow::OpenPath(const QString &path)
+{
+    if (QFileInfo(path).isDir())
+    {
+        OpenFolder(path);
+    }
+    else
+    {
+        OpenArchive(path);
+    }
+}
+
+auto MainWindow::TestExplorerOpen(const QString &relativePath) -> bool
+{
+    return _explorer->TestActivate(relativePath) && _source != nullptr &&
+           QFileInfo(QString::fromStdString(_source->GetPath().string())) == QFileInfo(QDir(_explorer->GetFolder()).filePath(relativePath));
+}
+
+void MainWindow::ShowError(const QString &title, const QString &message)
+{
+    if (_interactive)
+    {
+        QMessageBox::warning(this, title, message);
+    }
+    else
+    {
+        statusBar()->showMessage(QString(message).replace('\n', ' '));
     }
 }
 
@@ -733,16 +854,19 @@ auto MainWindow::OpenArchive(const QString &path) -> bool
 auto MainWindow::OpenSource(std::shared_ptr<const Core::ArchiveSource> source) -> bool
 {
     using Clock = std::chrono::steady_clock;
-    CloseArchive();
     const QString title = QString::fromStdString(source->GetTitle());
     const QString path = QString::fromStdString(source->GetPath().string());
     try
     {
         const auto start = Clock::now();
-        _source = std::move(source);
-        _archive = _source->Open();
+        // the shown archive is closed only when the new one is open: a file that is not an archive leaves it as it was
+        auto archive = source->Open();
         const auto opened = Clock::now();
-        _index = std::make_shared<const Core::ArchiveIndex>(Core::ArchiveIndex::Build(*_archive));
+        auto index = std::make_shared<const Core::ArchiveIndex>(Core::ArchiveIndex::Build(*archive));
+        CloseArchive();
+        _source = std::move(source);
+        _archive = std::move(archive);
+        _index = std::move(index);
         _archiveTitle = title.toStdString();
         const auto built = Clock::now();
         using Ms = std::chrono::milliseconds;
@@ -753,15 +877,7 @@ auto MainWindow::OpenSource(std::shared_ptr<const Core::ArchiveSource> source) -
     catch (const std::exception &error)
     {
         spdlog::error("cannot open {}: {}", title.toStdString(), error.what());
-        CloseArchive();
-        if (_interactive)
-        {
-            QMessageBox::warning(this, tr("Open"), tr("Cannot open %1:\n%2").arg(title, error.what()));
-        }
-        else
-        {
-            statusBar()->showMessage(tr("Cannot open %1: %2").arg(title, error.what()));
-        }
+        ShowError(tr("Open"), tr("Cannot open %1:\n%2").arg(title, error.what()));
         return false;
     }
     _history.clear();
@@ -819,6 +935,7 @@ auto MainWindow::OpenSource(std::shared_ptr<const Core::ArchiveSource> source) -
         _settings.AddRecent(path.toStdString());
         _settings.LastOpenDirectory = QFileInfo(path).absolutePath().toStdString();
         RebuildRecentMenu();
+        _explorer->Reveal(path);
     }
     _tableModel->SetIndex(_index.get());
     FillTypeFilter();
@@ -1045,7 +1162,7 @@ void MainWindow::dropEvent(QDropEvent *event)
     const auto urls = event->mimeData()->urls();
     if (!urls.isEmpty() && urls.front().isLocalFile())
     {
-        OpenArchive(urls.front().toLocalFile());
+        OpenPath(urls.front().toLocalFile());
     }
 }
 
@@ -1547,6 +1664,7 @@ void MainWindow::ApplyWorkspace(const QString &name)
             dock->setVisible(visible);
         }
     };
+    show("dockExplorer", !preview && !_explorer->GetFolder().isEmpty());
     show("dockHierarchy", !preview);
     show("dockViewer", !browse);
     show("dockInspector", !browse);

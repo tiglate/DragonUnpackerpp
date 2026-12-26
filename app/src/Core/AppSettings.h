@@ -21,7 +21,7 @@ struct SettingsFile
     [[nodiscard]] static auto Default() -> SettingsFile;
 };
 
-/// User settings kept between two runs: recent files, last directories, theme, window layout (opaque text values written
+/// User settings kept between two runs: recent files and folders, last directories, theme, window layout (opaque text values written
 /// by the interface). Stored in an INI file; no widget and no Qt here.
 class AppSettings
 {
@@ -45,6 +45,7 @@ class AppSettings
 
     std::string LastOpenDirectory;
     std::string LastExtractDirectory;
+    std::string OpenFolder; // the folder shown by the explorer, opened again at the next start; empty = none
     std::string Theme{"system"}; // "system" (as the desktop), "dark" or "light"
     std::string Language;      // "" = the language of the system, else "en" or "pt_BR"...
     std::string DefaultView{"details"}; // "details" or "thumbnails"
