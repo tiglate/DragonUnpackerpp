@@ -14,6 +14,8 @@
 #include "Ui/ModelViewer.h"
 #include "Ui/StructuredText.h"
 
+#include <spdlog/spdlog.h>
+
 #include <QAudioOutput>
 #include <QComboBox>
 #include <QCoreApplication>
