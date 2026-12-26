@@ -13,12 +13,23 @@ DRIVER_DIR="$SOURCE_DIR/driver"
 APP_DIR="$SOURCE_DIR/app"
 BUILD_DIR="$SOURCE_DIR/build"
 APP_BUILD_DIR="$APP_DIR/build"
+PRODUCTION_DIR="$BUILD_DIR/production"
+PACKAGING_DIR="$SOURCE_DIR/packaging/linux"
+DIST_DIR="$SOURCE_DIR/dist"
 INSTALL_PREFIX="$SOURCE_DIR/install"
 PLUGIN="$BUILD_DIR/plugins/libdrv_default.d6d.so"
 CLI="$BUILD_DIR/tools/dudi7cli"
 JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
 VERBOSE=0
 REBUILD=0
+DEB_VERSION=""
+APPIMAGE_RUNTIME=""
+DOWNLOAD_RUNTIME=0
+WORK_DIR=""
+
+# the AppImage runtime (what mounts and starts the image) is pinned: release and checksum
+RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
+RUNTIME_SHA256="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
 
 usage() {
     cat <<EOT
@@ -49,12 +60,19 @@ Actions:
   declutter        Remove the Python caches.
   install          Build and install under the prefix (bin/dragonunpacker, lib/dragonunpacker/plugins/,
                     desktop file and icons in share/).
-  package          Build and make a tar.gz of the installation (dist/).
+  package          Make a tar.gz of the installation (dist/).
+  deb              Make a Debian package (dist/) for the distribution release of this machine.
+  appimage         Make an AppImage (dist/, x86_64) that brings Qt and the other libraries.
+                    The three package actions share a production build of their own (build/production/: -O3, link
+                    time optimization, hardened, stripped) and start the packaged program before writing the package.
 
 Options:
   -p, --prefix DIR   Install prefix (default: ./install).
   -j, --jobs N       Parallel compiler processes (default: all cores, currently $JOBS).
   -B, --rebuild-all  Recompile everything.
+  --deb-version V    Version of the Debian package (default: the version of the project and "-1").
+  --download-runtime Let "appimage" download the pinned AppImage runtime (once, kept in ~/.cache/dragonunpacker).
+  --runtime FILE     AppImage type 2 runtime to use in place of the pinned one.
   -v, --verbose      Show the compiler output instead of the last lines.
   -h, --help         Show this help.
 
@@ -64,6 +82,8 @@ Examples:
   ./make.sh test
   ./make.sh list ~/games/Quake/id1/pak0.pak
   ./make.sh install -p /opt/dragonunpacker
+  ./make.sh deb
+  ./make.sh appimage --download-runtime
 EOT
 }
 
@@ -101,6 +121,9 @@ do_configure() {
     command -v qmake6 >/dev/null 2>&1 || command -v qtpaths6 >/dev/null 2>&1 || echo "make.sh: note: Qt 6 development packages not found on PATH" >&2
     command -v gcc >/dev/null 2>&1 || echo "make.sh: note: gcc not found, the C ABI harness of the driver tests needs it" >&2
     command -v lzop >/dev/null 2>&1 || echo "make.sh: note: lzop not found, driver/tests/verify_lzo.py will fail" >&2
+    command -v ccache >/dev/null 2>&1 || echo "make.sh: note: ccache not found, rebuilds will be slower" >&2
+    command -v mold >/dev/null 2>&1 || echo "make.sh: note: mold not found, linking will be slower" >&2
+    command -v mksquashfs >/dev/null 2>&1 || echo "make.sh: note: mksquashfs not found (squashfs-tools), only the appimage action needs it" >&2
     echo "prerequisites checked: cmake $(cmake --version | head -1 | cut -d' ' -f3), g++ $(g++ -dumpversion 2>/dev/null)"
 }
 
@@ -157,8 +180,18 @@ do_test_ui() {
 }
 
 do_test() {
-    do_test_driver
-    ctest --test-dir "$APP_BUILD_DIR" --output-on-failure
+    local log ui rc=0
+    build_driver
+    build_ui
+    # both suites at the same time: they share only the built files. The output of the second one is shown when it ends.
+    log="$(mktemp)"
+    ctest --test-dir "$APP_BUILD_DIR" --output-on-failure >"$log" 2>&1 &
+    ui=$!
+    "$DRIVER_DIR/tests/run_all.sh" || rc=1
+    wait "$ui" || rc=1
+    cat "$log"
+    rm -f "$log"
+    [ "$rc" -eq 0 ] || die "tests failed"
 }
 
 do_e2e() {
@@ -224,17 +257,189 @@ do_install() {
     echo "installed in $INSTALL_PREFIX (run $INSTALL_PREFIX/bin/dragonunpacker)"
 }
 
+# --- packages ---------------------------------------------------------------------------------------------------------
+
+project_version() {
+    sed -n 's/^ *VERSION \([0-9][0-9.]*\).*/\1/p' "$APP_DIR/CMakeLists.txt" | head -1
+}
+
+# a temporary directory, removed when the script ends however it ends
+make_work_dir() {
+    WORK_DIR="$(mktemp -d)"
+    chmod 755 "$WORK_DIR"
+    trap 'rm -rf "$WORK_DIR"' EXIT
+}
+
+# the binaries of the packages: a build tree apart from the one of the development, see cmake/Production.cmake
+build_production() {
+    need_prog cmake
+    need_prog ninja
+    local a=(--parallel "$JOBS")
+    [ "$REBUILD" -eq 1 ] && a+=(--clean-first)
+    # the dates in the packages are the one of the last commit: the same sources give the same package
+    if [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
+        SOURCE_DATE_EPOCH="$(git -C "$SOURCE_DIR" log -1 --format=%ct 2>/dev/null || date +%s)"
+    fi
+    export SOURCE_DATE_EPOCH
+    echo "production build (optimized for distribution)"
+    # lib and not lib/x86_64-linux-gnu: the program looks for its driver in ../lib/dragonunpacker/plugins
+    run_quiet cmake -S "$SOURCE_DIR/packaging" -B "$PRODUCTION_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib
+    run_quiet cmake --build "$PRODUCTION_DIR" "${a[@]}" --target drv_default dragonunpacker
+}
+
+# install_production PREFIX
+install_production() {
+    run_quiet cmake --install "$PRODUCTION_DIR" --prefix "$1"
+    install -d "$1/share/doc/dragonunpacker"
+    install -m 644 "$PACKAGING_DIR/copyright" "$1/share/doc/dragonunpacker/copyright"
+}
+
+# smoke_test PROGRAM: the packaged program finds its driver and opens an archive, and its window can be shown
+smoke_test() {
+    local dir="$WORK_DIR/smoke" out
+    local clean=(env -u DUP_PLUGIN -u LD_LIBRARY_PATH -u QT_PLUGIN_PATH HOME="$WORK_DIR/smoke" XDG_CONFIG_HOME="$WORK_DIR/smoke"
+        QT_QPA_PLATFORM=offscreen APPIMAGE_EXTRACT_AND_RUN=1 TMPDIR="$WORK_DIR/smoke")
+    rm -rf "$dir"
+    mkdir -p "$dir"
+    # a Quake PAK with one file, hello.txt
+    { printf 'PACK\021\0\0\0\100\0\0\0hello'; printf 'hello.txt'; head -c 47 /dev/zero; printf '\014\0\0\0\005\0\0\0'; } >"$dir/test.pak"
+    # from another directory: the program must find its files by itself, and not the ones of this repository
+    cd "$dir"
+    out="$("${clean[@]}" "$1" --benchmark="$dir/test.pak" 2>&1)" || die "the packaged program does not work: $out"
+    [[ "$out" == *"entries=1 "* ]] || die "the packaged program does not read an archive: $out"
+    out="$("${clean[@]}" timeout 60 "$1" --settings="$dir/settings.ini" --open="$dir/test.pak" --screenshot="$dir/shot.png" --quit 2>&1)" ||
+        die "the packaged program does not start: $out"
+    [ -s "$dir/shot.png" ] || die "the packaged program does not show its window: $out"
+    cd "$SOURCE_DIR"
+}
+
+# finish_package FILE: from the temporary directory to dist/, with its checksum
+finish_package() {
+    local name
+    name="$(basename "$1")"
+    mkdir -p "$DIST_DIR"
+    mv -f "$1" "$DIST_DIR/$name"
+    (cd "$DIST_DIR" && sha256sum "$name" >"$name.sha256")
+    echo "package: $DIST_DIR/$name ($(du -h --apparent-size "$DIST_DIR/$name" | cut -f1))"
+}
+
 do_package() {
-    local saved="$INSTALL_PREFIX" stage out
-    stage="$(mktemp -d)/dragonunpacker"
-    INSTALL_PREFIX="$stage"
-    do_install
-    INSTALL_PREFIX="$saved"
-    mkdir -p "$SOURCE_DIR/dist"
-    out="$SOURCE_DIR/dist/dragonunpacker-linux-$(uname -m).tar.gz"
-    tar -C "$(dirname "$stage")" -czf "$out" dragonunpacker
-    rm -rf "$(dirname "$stage")"
-    echo "package: $out"
+    local out
+    build_production
+    make_work_dir
+    install_production "$WORK_DIR/dragonunpacker"
+    smoke_test "$WORK_DIR/dragonunpacker/bin/dragonunpacker"
+    install -m 644 "$SOURCE_DIR/LICENSE" "$WORK_DIR/dragonunpacker/share/doc/dragonunpacker/LICENSE"
+    out="$WORK_DIR/dragonunpacker-linux-$(uname -m).tar.gz"
+    tar -C "$WORK_DIR" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" -cf - dragonunpacker | gzip -9n >"$out"
+    finish_package "$out"
+}
+
+do_deb() {
+    local version arch root doc depends size maintainer="Tiglate Pileser III <tiglate@users.noreply.github.com>"
+    need_prog dpkg-deb
+    need_prog dpkg-shlibdeps
+    version="${DEB_VERSION:-$(project_version)-1}"
+    [[ "$version" =~ ^[0-9][A-Za-z0-9.+~-]*$ ]] || die "not a valid Debian version: $version"
+    arch="$(dpkg --print-architecture)"
+    build_production
+    make_work_dir
+    root="$WORK_DIR/root"
+    install_production "$root/usr"
+    smoke_test "$root/usr/bin/dragonunpacker"
+
+    doc="$root/usr/share/doc/dragonunpacker"
+    gzip -9n "$root/usr/share/man/man1/dragonunpacker.1"
+    printf 'dragonunpacker (%s) unstable; urgency=medium\n\n  * Release %s.\n\n -- %s  %s\n' "$version" "$(project_version)" \
+        "$maintainer" "$(LC_ALL=C date -u -R -d "@$SOURCE_DATE_EPOCH")" | gzip -9n >"$doc/changelog.Debian.gz"
+
+    # the libraries and their minimum versions, from the symbols that the binaries use
+    mkdir -p "$WORK_DIR/shlibs/debian"
+    printf 'Source: dragonunpacker\n\nPackage: dragonunpacker\nArchitecture: any\n' >"$WORK_DIR/shlibs/debian/control"
+    depends="$(cd "$WORK_DIR/shlibs" && dpkg-shlibdeps -O -e"$root/usr/bin/dragonunpacker" \
+        -e"$root/usr/lib/dragonunpacker/plugins/libdrv_default.d6d.so" 2>"$WORK_DIR/shlibs/log" | sed -n 's/^shlibs:Depends=//p')" ||
+        { cat "$WORK_DIR/shlibs/log" >&2; die "dpkg-shlibdeps failed"; }
+    [ -n "$depends" ] || die "dpkg-shlibdeps found no dependencies"
+
+    find "$root" -type d -exec chmod 755 {} +
+    find "$root" -type f -exec chmod 644 {} +
+    chmod 755 "$root/usr/bin/dragonunpacker"
+    size="$(du -k -s --apparent-size "$root" | cut -f1)"
+    mkdir "$root/DEBIAN"
+    (cd "$root" && find usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum) >"$root/DEBIAN/md5sums"
+    cat >"$root/DEBIAN/control" <<EOT
+Package: dragonunpacker
+Version: $version
+Architecture: $arch
+Maintainer: $maintainer
+Installed-Size: $size
+Depends: $depends
+Recommends: qt6-qpa-plugins, qt6-wayland, qt6-image-formats-plugins, qt6-translations-l10n, gstreamer1.0-plugins-good
+Section: utils
+Priority: optional
+Homepage: https://github.com/tiglate/DragonUnpackerpp
+Description: Browser and extractor of the resources of game archives
+ Dragon UnPACKer++ opens the archives that games keep their resources in, shows
+ them as folders and files, previews images, sounds, texts and 3D models, and
+ extracts them, converted to common formats when wanted.
+ .
+ It is the C++ and Qt 6 port of Dragon UnPACKer by Alexandre Devilliers.
+EOT
+    chmod 644 "$root/DEBIAN/control" "$root/DEBIAN/md5sums"
+    run_quiet dpkg-deb --root-owner-group -Zxz -z9 --build "$root" "$WORK_DIR/dragonunpacker_${version}_$arch.deb"
+    finish_package "$WORK_DIR/dragonunpacker_${version}_$arch.deb"
+}
+
+# puts the path of the runtime in APPIMAGE_RUNTIME
+find_runtime() {
+    if [ -n "$APPIMAGE_RUNTIME" ]; then
+        [ "$(head -c 11 "$APPIMAGE_RUNTIME" 2>/dev/null | od -An -tx1 -j8 | tr -d ' \n')" = "414902" ] ||
+            die "not an AppImage type 2 runtime: $APPIMAGE_RUNTIME"
+        return
+    fi
+    APPIMAGE_RUNTIME="${XDG_CACHE_HOME:-$HOME/.cache}/dragonunpacker/appimage-runtime-x86_64-${RUNTIME_SHA256:0:12}"
+    if [ ! -f "$APPIMAGE_RUNTIME" ]; then
+        [ "$DOWNLOAD_RUNTIME" -eq 1 ] ||
+            die "the AppImage runtime is missing: use --download-runtime to download the pinned release, or --runtime FILE"
+        need_prog curl
+        mkdir -p "$(dirname "$APPIMAGE_RUNTIME")"
+        curl -fsSL --retry 3 -o "$APPIMAGE_RUNTIME.download" "$RUNTIME_URL" || die "cannot download $RUNTIME_URL"
+        if ! echo "$RUNTIME_SHA256  $APPIMAGE_RUNTIME.download" | sha256sum --check --status; then
+            rm -f "$APPIMAGE_RUNTIME.download"
+            die "the downloaded AppImage runtime has a wrong checksum"
+        fi
+        mv "$APPIMAGE_RUNTIME.download" "$APPIMAGE_RUNTIME"
+    fi
+    echo "$RUNTIME_SHA256  $APPIMAGE_RUNTIME" | sha256sum --check --status || die "wrong checksum, delete it: $APPIMAGE_RUNTIME"
+}
+
+do_appimage() {
+    local root out
+    [ "$(uname -m)" = "x86_64" ] || die "the AppImage is made for x86_64 on x86_64"
+    need_prog mksquashfs
+    need_prog objdump
+    need_prog python3
+    find_runtime
+    build_production
+    make_work_dir
+    root="$WORK_DIR/AppDir"
+    install_production "$root/usr"
+    install -m 644 "$SOURCE_DIR/LICENSE" "$root/usr/share/doc/dragonunpacker/LICENSE"
+    python3 -I "$PACKAGING_DIR/bundle_qt.py" "$root"
+    # no script: the executable finds its libraries and plugins from its own path
+    ln -s usr/bin/dragonunpacker "$root/AppRun"
+    cp "$root/usr/share/applications/dragonunpacker.desktop" "$root/dragonunpacker.desktop"
+    cp "$root/usr/share/icons/hicolor/256x256/apps/dragonunpacker.png" "$root/dragonunpacker.png"
+    ln -s dragonunpacker.png "$root/.DirIcon"
+
+    out="$WORK_DIR/DragonUnPACKerpp-$(project_version)-x86_64.AppImage"
+    # the dates are given by the options: mksquashfs refuses them together with SOURCE_DATE_EPOCH
+    run_quiet env -u SOURCE_DATE_EPOCH mksquashfs "$root" "$WORK_DIR/image.squashfs" -root-owned -noappend -no-progress -comp zstd -Xcompression-level 22 -b 1M \
+        -all-time "$SOURCE_DATE_EPOCH" -mkfs-time "$SOURCE_DATE_EPOCH"
+    cat "$APPIMAGE_RUNTIME" "$WORK_DIR/image.squashfs" >"$out"
+    chmod 755 "$out"
+    smoke_test "$out"
+    finish_package "$out"
 }
 
 ACTION="${1:-}"
@@ -271,6 +476,17 @@ while [ $# -gt 0 ]; do
             shift 2
             ;;
         -B|--rebuild-all) REBUILD=1; shift ;;
+        --deb-version)
+            [ $# -ge 2 ] || die "$1 requires an argument"
+            DEB_VERSION="$2"
+            shift 2
+            ;;
+        --runtime)
+            [ $# -ge 2 ] || die "$1 requires an argument"
+            APPIMAGE_RUNTIME="$2"
+            shift 2
+            ;;
+        --download-runtime) DOWNLOAD_RUNTIME=1; shift ;;
         -v|--verbose) VERBOSE=1; shift ;;
         -h|--help) usage; exit 0 ;;
         -*)
@@ -304,5 +520,7 @@ case "$ACTION" in
     declutter)   do_declutter ;;
     install)     do_install ;;
     package)     do_package ;;
+    deb)         do_deb ;;
+    appimage)    do_appimage ;;
     *)           die "unknown action: $ACTION (see ./make.sh --help)" ;;
 esac

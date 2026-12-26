@@ -26,6 +26,15 @@ jobs:
         run: ./make.sh test-ui
         env:
           QT_QPA_PLATFORM: offscreen
+      - name: Debian package and AppImage
+        run: |
+          sudo apt-get install -y dpkg-dev squashfs-tools curl qt6-wayland qt6-image-formats-plugins qt6-translations-l10n
+          ./make.sh deb
+          ./make.sh appimage --download-runtime
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dragonunpacker-linux-packages
+          path: dist/*
 
   windows:
     runs-on: windows-latest

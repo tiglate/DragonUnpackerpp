@@ -43,6 +43,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
+#include <system_error>
 
 namespace di = boost::di;
 
@@ -197,7 +198,10 @@ int main(int argc, char **argv)
     const auto benchmarkFile = ArgumentValue(argc, argv, "benchmark");
     if (!benchmarkFile.empty())
     {
-        return Benchmark(PluginFromArguments(argc, argv, std::filesystem::current_path()), benchmarkFile);
+        // there is no QApplication yet to tell the directory of the program
+        std::error_code error;
+        const auto program = std::filesystem::read_symlink("/proc/self/exe", error);
+        return Benchmark(PluginFromArguments(argc, argv, error ? std::filesystem::current_path() : program.parent_path()), benchmarkFile);
     }
 
     // Qt Multimedia (GStreamer) loads the libcamera plugin, which prints a warning about a missing IPA module and an info line

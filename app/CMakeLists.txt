@@ -20,20 +20,9 @@ else ()
     add_compile_options(-Wall -Wextra -Wshadow)
 endif ()
 
-# mold and ccache are used when installed, silently skipped otherwise (same approach as Abuse_2025).
-find_program(MOLD_LINKER mold)
-if (MOLD_LINKER AND NOT MSVC)
-    include(CheckLinkerFlag)
-    check_linker_flag(CXX "-fuse-ld=mold" LINKER_SUPPORTS_MOLD)
-    if (LINKER_SUPPORTS_MOLD)
-        add_link_options(-fuse-ld=mold)
-    endif ()
-endif ()
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/Production.cmake)
 
-find_program(CCACHE_PROGRAM ccache)
-if (CCACHE_PROGRAM)
-    set(CMAKE_CXX_COMPILER_LAUNCHER ${CCACHE_PROGRAM})
-endif ()
+include(${CMAKE_CURRENT_SOURCE_DIR}/../cmake/BuildSpeed.cmake)
 
 # Distribution packages by default; with the vcpkg toolchain (make.sh --use-vcpkg) the same names resolve to vcpkg's.
 find_package(Qt6 6.4 REQUIRED COMPONENTS Widgets Multimedia MultimediaWidgets Svg LinguistTools)
@@ -51,5 +40,8 @@ set(DUDI7_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../driver/contract)
 
 add_subdirectory(src)
 
-enable_testing()
-add_subdirectory(tests)
+option(DUP_BUILD_TESTS "Build the tests of the interface" ON)
+if (DUP_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif ()

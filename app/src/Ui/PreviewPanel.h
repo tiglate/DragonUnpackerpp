@@ -110,11 +110,12 @@ class PreviewPanel : public QWidget
     QLabel *_message;
     QWidget *_audioPage;
     QLabel *_audioInfo;
-    QVideoWidget *_video;
+    QVideoWidget *_video{};   // null without a backend of Qt Multimedia, as _player and _output
     QPushButton *_playButton;
     QSlider *_position;
-    QMediaPlayer *_player;
-    QAudioOutput *_output;
+    QMediaPlayer *_player{};
+    QAudioOutput *_output{};
+    QString _mediaError;      // why there is no player, empty if there is one
     QBuffer _audioBuffer;
     bool _mediaLoaded{false};
     QString _description;
