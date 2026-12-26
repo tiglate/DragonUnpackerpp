@@ -6,6 +6,9 @@ import math
 import struct, sys, os
 from runpy import run_path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import lzw_encoder
+
 HELLO = b"Hello, Dragon UnPACKer!\n"
 DATA = bytes(range(256)) * 300      # > 64 KiB: several write chunks
 EMPTY = b""
@@ -2064,60 +2067,27 @@ def dta_cnt_fixtures():
         off += len(p)
     return dta, cnt
 
-def lzw_literals(data):
-    """Vietcong LZW stream made only of literal codes (the decoder still grows its dictionary and its code width)"""
-    out, acc, nacc = bytearray(), 0, 0
-    bits, dictsize, dictlen = 9, 257, 0
-    for b in data:
-        acc |= b << nacc
-        nacc += bits
-        while nacc >= 8:
-            out.append(acc & 255)
-            acc >>= 8
-            nacc -= 8
-        if dictlen:
-            dictlen += 1
-            dictsize += 1
-            if (dictsize + 1) >> bits:
-                bits += 1
-        else:
-            dictlen += 1
-        dictlen = 1
-    if nacc:
-        out.append(acc & 255)
-    return bytes(out)
-
-CBF_KEY = bytes([0x32, 0xf3, 0x1e, 0x06, 0x45, 0x70, 0x32, 0xaa, 0x55, 0x3f, 0xf1, 0xde, 0xa3, 0x44, 0x21, 0xb4])
-
-def cbf_fixture(crypted):
+def cbf_fixture():
     names = ["hello.txt", "data.bin", "empty.dat"]
     body, ents = b"", []
     for i, (n, p) in enumerate(zip(names, PAYLOADS)):
         off = 64 + len(body)
         if i == 1:
-            lz = lzw_literals(p)
+            lz = lzw_encoder.compress(p, 500)
             chunk = b"[..]" + struct.pack("<ii", len(lz), len(p)) + lz
             body += chunk
             ents.append((off, len(p), len(chunk), 1, n))
         else:
             size = len(p)
-            raw = bytes((((b ^ (size & 255)) + ((90 - (size & 255)) & 255)) & 255) for b in p) if crypted else p
-            body += raw
+            body += p
             ents.append((off, size, size, 0, n))
     diroff = 64 + len(body)
     d = b""
     for off, size, comp, ctype, n in ents:
         rec = struct.pack("<qiqqiii", off, 0, 0, size, comp, ctype, 0x24) + n.encode() + b"\0"
-        if crypted:
-            e2, c = len(rec), bytearray()
-            for b in rec:
-                x = b ^ CBF_KEY[e2 & 15]
-                c.append(x)
-                e2 = x
-            rec = struct.pack("<H", len(rec)) + bytes(c)
         d += rec
     total = diroff + len(d)
-    head = b"BIGF" + bytes([1 if crypted else 0]) + b"ZBL" + struct.pack("<qiqq", total, 3, diroff, len(d)) + bytes(28)
+    head = b"BIGF\0ZBL" + struct.pack("<qiqq", total, 3, diroff, len(d)) + bytes(28)
     return head + body + d
 
 def xcr_fixture():
@@ -2898,7 +2868,7 @@ for name, blob in [("test.pak", pak()), ("test.iwad", iwad()), ("test.pwad", iwa
                    ("unity_anim.bundle", unity_animation_fixture()),
                    ("empty8.bundle", unityfs(8, 0, 0, files=[])), ("empty6.unity3d", unityfs(6, 1, 1, files=[])),
                    ("obj17.bundle", unityfs(7, 3, 3, files=unity_objects_fixture(17))), ("obj19.bundle", unityfs(7, 3, 3, files=unity_objects_fixture(19))), ("obj21.bundle", unityfs(7, 3, 3, files=unity_objects_fixture(21, True))), ("obj22.bundle", unityfs(7, 2, 2, files=unity_objects_fixture(22))), ("obj22c.bundle", unityfs(6, 1, 1, files=unity_objects_fixture(22, True)))] + [
-                   ("notree%d.bundle" % i, unityfs(7, 2, 2, files=unity_notree_fixture(i))) for i in range(4)] + [("texfmts.bundle", unityfs(7, 2, 2, files=unity_texfmts_fixture())), ("objs3.bundle", unityfs(7, 2, 2, files=unity_objs3_fixture(True))), ("objs3_notree.bundle", unityfs(7, 2, 2, files=unity_objs3_fixture(False)))] + unity_assets_fixtures() + unity_external_sprites_fixtures() + xnb_fixtures() + __import__("rom_fixtures").all_fixtures() + [("test.lfd", lfd_fixture()), ("test.utx", ut_package_fixture()), ("flor.pak", florensia_fixture()), ("ac.forge", forge_fixture()), ("heath.nrm", nrm_fixture()), ("test.xwc", mos_xwc_fixture()), ("test.xtc", mos_xtc_fixture()), ("cnc.mix", cnc_mix_fixture()), ("ww.pak", wwpak_fixture()), ("test.asr", asura_fixtures()[0]), ("testz.asr", asura_fixtures()[1]), ("test.mrc", mrc_fixture()), ("test.lug", lionhead_fixture()), ("nox.bag", bagidx_fixtures()[0]), ("nox.idx", bagidx_fixtures()[1]), ("rom2.res", rom2res_fixture()), ("c3.pck", pck3_fixture()), ("test.h4r", h4r_fixture()), ("d3.hog", hog2_fixture()), ("mr2.bkf", bkf2_fixture()), ("test.jam", jam_fixture()), ("test.gjd", gjd7_fixtures()[0]), ("test.rl", gjd7_fixtures()[1]), ("test.dni", dni_fixture()), ("f22.dat", f22_fixture()), ("lego.dat", lego_fixture()), ("test.tex", gtex_fixture()), ("junk.zip", zip_fixture() + b"enuR" + bytes(18)), ("test.sdt", sdt_fixture()), ("test.gl", star_crusader_fixture()), ("sc.pak", star_crusader_fixture()), ("test.xcr", xcr_fixture()), ("test.cbf", cbf_fixture(False)), ("crypt.cbf", cbf_fixture(True)), ("test.wad", dawl_fixture()), ("test.dta", dta_cnt_fixtures()[0]), ("test.cnt", dta_cnt_fixtures()[1]), ("test.xwb", xwb_fixture()), ("test.win", gamemaker_fixture()), ("test.zip", zip_fixture()), ("sfx.zip", zip_fixture(b"MZ" + bytes(100))), ("test.fsb", fsb5(2, FSB_SAMPLES)), ("mpeg.fsb", fsb5(11, [(b"a", _mpeg_frames(3), 8, 2, None, 3 * 1152), (b"b", _mpeg_frames(2), 8, 2, None, 2 * 1152), (b"multi", _mpeg_frames(2, 16), 8, 6, None, 2304)], True)), ("vorbis.fsb", fsb5(15, VORBIS_SAMPLES)), ("vorbis.bank", fmod_bank(fsb5(15, VORBIS_SAMPLES))),
+                   ("notree%d.bundle" % i, unityfs(7, 2, 2, files=unity_notree_fixture(i))) for i in range(4)] + [("texfmts.bundle", unityfs(7, 2, 2, files=unity_texfmts_fixture())), ("objs3.bundle", unityfs(7, 2, 2, files=unity_objs3_fixture(True))), ("objs3_notree.bundle", unityfs(7, 2, 2, files=unity_objs3_fixture(False)))] + unity_assets_fixtures() + unity_external_sprites_fixtures() + xnb_fixtures() + __import__("rom_fixtures").all_fixtures() + [("test.lfd", lfd_fixture()), ("test.utx", ut_package_fixture()), ("flor.pak", florensia_fixture()), ("ac.forge", forge_fixture()), ("heath.nrm", nrm_fixture()), ("test.xwc", mos_xwc_fixture()), ("test.xtc", mos_xtc_fixture()), ("cnc.mix", cnc_mix_fixture()), ("ww.pak", wwpak_fixture()), ("test.asr", asura_fixtures()[0]), ("testz.asr", asura_fixtures()[1]), ("test.mrc", mrc_fixture()), ("test.lug", lionhead_fixture()), ("nox.bag", bagidx_fixtures()[0]), ("nox.idx", bagidx_fixtures()[1]), ("rom2.res", rom2res_fixture()), ("c3.pck", pck3_fixture()), ("test.h4r", h4r_fixture()), ("d3.hog", hog2_fixture()), ("mr2.bkf", bkf2_fixture()), ("test.jam", jam_fixture()), ("test.gjd", gjd7_fixtures()[0]), ("test.rl", gjd7_fixtures()[1]), ("test.dni", dni_fixture()), ("f22.dat", f22_fixture()), ("lego.dat", lego_fixture()), ("test.tex", gtex_fixture()), ("junk.zip", zip_fixture() + b"enuR" + bytes(18)), ("test.sdt", sdt_fixture()), ("test.gl", star_crusader_fixture()), ("sc.pak", star_crusader_fixture()), ("test.xcr", xcr_fixture()), ("test.cbf", cbf_fixture()), ("test.wad", dawl_fixture()), ("test.dta", dta_cnt_fixtures()[0]), ("test.cnt", dta_cnt_fixtures()[1]), ("test.xwb", xwb_fixture()), ("test.win", gamemaker_fixture()), ("test.zip", zip_fixture()), ("sfx.zip", zip_fixture(b"MZ" + bytes(100))), ("test.fsb", fsb5(2, FSB_SAMPLES)), ("mpeg.fsb", fsb5(11, [(b"a", _mpeg_frames(3), 8, 2, None, 3 * 1152), (b"b", _mpeg_frames(2), 8, 2, None, 2 * 1152), (b"multi", _mpeg_frames(2, 16), 8, 6, None, 2304)], True)), ("vorbis.fsb", fsb5(15, VORBIS_SAMPLES)), ("vorbis.bank", fmod_bank(fsb5(15, VORBIS_SAMPLES))),
                    ("test.bank", fmod_bank(fsb5(15, FSB_SAMPLES))), ("empty.bank", b"RIFF" + struct.pack("<I", 12) + b"FEV " + b"FMT " + struct.pack("<II", 4, 0x40))]:
     with open(os.path.join(out, name), "wb") as f:
         f.write(blob)

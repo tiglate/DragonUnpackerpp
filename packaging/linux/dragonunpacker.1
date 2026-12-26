@@ -1,0 +1,34 @@
+.TH DRAGONUNPACKER 1 "" "Dragon UnPACKer++" "User Commands"
+.SH NAME
+dragonunpacker \- browse, preview and extract the resources of game archives
+.SH SYNOPSIS
+.B dragonunpacker
+.RI [ options ]
+.RI [ file ]
+.SH DESCRIPTION
+Dragon UnPACKer++ opens the archives that games keep their resources in, previews their images, sounds, texts and 3D models, and extracts them.
+.SH OPTIONS
+.TP
+.BI \-\-open= FILE
+Open an archive.
+.TP
+.BI \-\-open\-folder= DIR
+Show a folder of the disk in the Explorer panel.
+.TP
+.BI \-\-extract\-all= DIR
+Extract every entry of the archive into a directory.
+.TP
+.BI \-\-theme= system|dark|light
+Use a theme in this run.
+.TP
+.BI \-\-language= CODE
+Use a language in this run, for example pt_BR.
+.TP
+.B \-\-quit
+Leave when the work given by the other options is done.
+.SH ENVIRONMENT
+.TP
+.B DUP_PLUGIN
+The format driver to load in place of the installed one.
+.SH AUTHORS
+Alexandre "Elbereth" Devilliers wrote Dragon UnPACKer. Tiglate Pileser III ported it to C++ and Qt.

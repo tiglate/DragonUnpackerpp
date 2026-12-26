@@ -78,7 +78,7 @@ file/game and how.
 |---|---|---|
 | DAWL (`*.WAD`) | Geometry Wars 3: Dimensions Evolved | the names are guessed from the entry types, as in v5; the v5 header test was wrong and was replaced |
 | DTA/CNT (`*.DTA`) | Hidden & Dangerous | needs the `.CNT` next to the `.DTA` |
-| CBF (`*.CBF`), plain and crypted | Vietcong, Vietcong 2 | the LZW fixture only has literal codes: back-references are untested |
+| CBF (`*.CBF`), not encrypted | Vietcong | no real file here; the LZW decoder is checked against an encoder of our own (`verify_lzw.py`) |
 | DNI (`*.DNI`) | realMyst 3D | the files of a sub directory get the whole path of the directory; v5 left the directory name out, which looked like a slip |
 | F22 DAT (`*.DAT`) | F-22 Air Dominance Fighter / TAW, EF2000 | names are hashes; the RA compression is not decoded |
 | Lego Star Wars DAT (`*.DAT`) | LEGO Star Wars | tree of names rebuilt as in v5 |

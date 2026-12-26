@@ -2,150 +2,118 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-// See Unlzw.h for the origin and the license of this code.
+// See Unlzw.h for the format.
+#include "codecs/Unlzw.h"
 
-#include "Unlzw.h"
-
+#include <algorithm>
+#include <cstring>
 #include <vector>
 
 namespace Dud
 {
 namespace
 {
-constexpr int UnlzwBits = 9;
-constexpr uint32_t UnlzwEnd = 256;
+constexpr uint32_t ClearCode = 256;
+constexpr uint32_t FirstEntry = 257;
+constexpr unsigned FirstWidth = 9;
+constexpr unsigned LargestWidth = 32; // of this reader: it would take a stream of gigabytes to need more
 
-struct Entry
-{
-    int32_t Data = 0;  // data offset
-    uint16_t Len = 0;  // data size, 16 bits
-};
-
-class Unlzw
+/// Codes of a variable number of bits, from the least significant one.
+class CodeReader
 {
   public:
-    Unlzw(uint8_t *out, size_t outSize) : _out(out), _outSize(static_cast<uint32_t>(outSize))
+    CodeReader(const uint8_t *data, size_t size) : _data(data), _size(size)
     {
-        _dictAlloc = 1u << (UnlzwBits + 3);
-        _dict.assign(_dictAlloc, Entry());
-        Init();
     }
 
-    auto Run(const uint8_t *in, size_t inSize) -> size_t
+    /// False at the end of the data. The bits that a last code lacks are 0.
+    auto Read(unsigned width, uint32_t &code) -> bool
     {
-        uint32_t inlen = 0;
-        const auto insize = static_cast<uint32_t>(inSize);
-        int n = 0;
-        while (inlen < insize)
+        while (_count < width && _next < _size)
         {
-            // read at least 24 bits (16 + 7) and cut them
-            uint32_t code = in[inlen];
-            if (insize - inlen > 1)
-                code |= static_cast<uint32_t>(in[inlen + 1]) << 8;
-            if (insize - inlen > 2)
-                code |= static_cast<uint32_t>(in[inlen + 2]) << 16;
-            code = (code >> _ibits) & ((1u << _bits) - 1);
-
-            inlen += (_bits + _ibits) >> 3; // increment the input length
-            _ibits = static_cast<uint8_t>((_bits + _ibits) & 7);
-
-            if (code == UnlzwEnd) // means that we need to reset
-            {
-                if (_ibits != 0)
-                    ++inlen;
-                Init();
-                continue;
-            }
-            if (code == _dictSize) // I think this is used for repeated chars
-            {
-                Dictionary();
-                n = Expand(code);
-            }
-            else
-            {
-                n = Expand(code);
-                Dictionary();
-            }
-            if (n < 0)
-                break;
-            _dictOff = _outLen;
-            _dictLen = static_cast<uint16_t>(n);
-            _outLen += static_cast<uint32_t>(n);
+            _bits |= static_cast<uint64_t>(_data[_next++]) << _count;
+            _count += 8;
         }
-        return _outLen;
+        if (_count == 0)
+            return false;
+        code = static_cast<uint32_t>(_bits & ((uint64_t{1} << width) - 1));
+        _bits >>= width;
+        _count -= std::min(_count, width);
+        return true;
+    }
+
+    void SkipToByte()
+    {
+        _bits >>= _count % 8;
+        _count -= _count % 8;
     }
 
   private:
-    void Init()
-    {
-        _bits = UnlzwBits;
-        _ibits = 0;
-        _dictSize = UnlzwEnd + 1;
-        _dictOff = 0;
-        _dictLen = 0;
-    }
+    const uint8_t *_data;
+    size_t _size;
+    size_t _next = 0;
+    uint64_t _bits = 0;
+    unsigned _count = 0; // valid bits in _bits
+};
 
-    auto Expand(uint32_t code) -> int
-    {
-        if (code >= _dictSize) // invalid so return 0
-            return 0;
-        if (code >= UnlzwEnd) // put the data in the dictionary
-        {
-            const Entry &e = _dict[code];
-            if (_outLen + e.Len > _outSize)
-                return -1;
-            for (int i = 0; i < e.Len; ++i)
-                _out[_outLen + static_cast<uint32_t>(i)] = _out[static_cast<uint32_t>(e.Data) + static_cast<uint32_t>(i)];
-            return e.Len;
-        }
-        if (_outLen + 1 > _outSize)
-            return -1;
-        _out[_outLen] = static_cast<uint8_t>(code); // put the byte
-        return 1;
-    }
-
-    void Dictionary() // fill the dictionary
-    {
-        if (_dictLen != 0)
-        {
-            ++_dictLen;
-            if (_dictOff + _dictLen > _outSize)
-                _dictLen = static_cast<uint16_t>(_outSize - _dictOff);
-            _dict[_dictSize].Data = static_cast<int32_t>(_dictOff);
-            _dict[_dictSize].Len = _dictLen;
-            ++_dictSize;
-            if (((_dictSize + 1) >> _bits) != 0)
-            {
-                ++_bits; // dynamic dictionary
-                const uint32_t tmp = 1u << _bits;
-                if (tmp > _dictAlloc)
-                {
-                    _dict.resize(tmp);
-                    _dictAlloc = tmp;
-                }
-            }
-        }
-        else
-            ++_dictLen;
-    }
-
-    uint8_t *_out;
-    uint32_t _outSize;
-    std::vector<Entry> _dict;
-    uint32_t _outLen = 0;
-    uint32_t _dictSize = 0;
-    uint32_t _dictOff = 0;
-    uint32_t _dictAlloc = 0;
-    uint16_t _dictLen = 0;
-    uint32_t _bits = UnlzwBits;
-    uint32_t _ibits = 0;
+/// A string of the dictionary: all of them are parts of the output.
+struct Slice
+{
+    size_t Start;
+    size_t Length;
 };
 } // namespace
 
 auto UnlzwDecode(const uint8_t *in, size_t inSize, uint8_t *out, size_t outSize) -> size_t
 {
-    if (inSize == 0)
-        return 0;
-    return Unlzw(out, outSize).Run(in, inSize);
+    CodeReader reader(in, inSize);
+    std::vector<Slice> entries;
+    unsigned width = FirstWidth;
+    Slice previous{0, 0}; // the string of the last code, of length 0 when there is none to extend
+    size_t written = 0;
+    uint32_t code = 0;
+    while (written < outSize && reader.Read(width, code))
+    {
+        if (code == ClearCode)
+        {
+            entries.clear();
+            width = FirstWidth;
+            previous.Length = 0;
+            reader.SkipToByte();
+            continue;
+        }
+
+        // The last string and the byte that follows it in the output, which is the first one of this code: written below, and
+        // before it is read when the code is this same entry, as the copy goes forward.
+        if (previous.Length != 0)
+            entries.push_back({previous.Start, previous.Length + 1});
+
+        const Slice current{written, 1};
+        if (code < ClearCode)
+        {
+            out[written++] = static_cast<uint8_t>(code);
+            previous = current;
+        }
+        else
+        {
+            const size_t index = code - FirstEntry;
+            if (index >= entries.size())
+                break; // not in the dictionary: the data is damaged
+            const Slice source = entries[index];
+            const size_t length = std::min(source.Length, outSize - written);
+            if (source.Start + length <= written)
+                std::memcpy(out + written, out + source.Start, length);
+            else // the source overlaps the destination and is repeated in it
+                for (size_t i = 0; i < length; ++i)
+                    out[written + i] = out[source.Start + i];
+            written += length;
+            previous = {current.Start, length};
+        }
+
+        const uint64_t nextEntry = FirstEntry + static_cast<uint64_t>(entries.size());
+        if (width < LargestWidth && ((nextEntry + 1) >> width) != 0)
+            ++width;
+    }
+    return written;
 }
 } // namespace Dud

@@ -14,8 +14,12 @@
 #include "Ui/ModelViewer.h"
 #include "Ui/StructuredText.h"
 
+#include <spdlog/spdlog.h>
+
 #include <QAudioOutput>
 #include <QComboBox>
+#include <QCoreApplication>
+#include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFontDatabase>
@@ -29,6 +33,7 @@
 #include <QMessageBox>
 #include <QMovie>
 #include <QPlainTextEdit>
+#include <QPluginLoader>
 #include <QPushButton>
 #include <QRawFont>
 #include <QSaveFile>
@@ -119,13 +124,34 @@ auto EmbedArtTextures(const Core::PreviewResult &result) -> std::string
     root["extensionsUsed"] = extensions;
     return QJsonDocument(root).toJson(QJsonDocument::Compact).toStdString();
 }
+
+/// Why no backend of Qt Multimedia can be loaded (GStreamer is not installed, for example), empty if one can. To be asked
+/// before the first object of Qt Multimedia is made: without a backend, Qt 6.4 crashes in the constructor of QMediaPlayer.
+auto MediaBackendError() -> QString
+{
+    QString error = "Qt Multimedia";
+    for (const QString &path : QCoreApplication::libraryPaths())
+    {
+        const QDir directory(path + "/multimedia");
+        for (const QString &name : directory.entryList(QDir::Files))
+        {
+            QPluginLoader loader(directory.filePath(name));
+            if (loader.load())
+            {
+                return {};
+            }
+            error = loader.errorString();
+        }
+    }
+    return error;
+}
 } // namespace
 
 PreviewPanel::PreviewPanel(QWidget *parent)
     : QWidget(parent), _pages(new QStackedWidget(this)), _imagePage(new QWidget(this)), _image(new ImageViewer(_imagePage)), _mesh(new MeshViewer(this)), _model(new ModelViewer(this)), _rig(new RigViewer(this)), _text(new QPlainTextEdit(this)),
       _structuredText(new StructuredText(_text)), _fontPage(new QWidget(this)), _fontFamily(new QComboBox(_fontPage)), _fontSize(new QSpinBox(_fontPage)), _fontSample(new QPlainTextEdit(_fontPage)),
-      _message(new QLabel(this)), _audioPage(new QWidget(this)), _audioInfo(new QLabel(_audioPage)), _video(new QVideoWidget(_audioPage)), _playButton(new QPushButton(tr("Play"), _audioPage)),
-      _position(new QSlider(Qt::Horizontal, _audioPage)), _player(new QMediaPlayer(this)), _output(new QAudioOutput(this)), _note(new QLabel(this)),
+      _message(new QLabel(this)), _audioPage(new QWidget(this)), _audioInfo(new QLabel(_audioPage)), _playButton(new QPushButton(tr("Play"), _audioPage)),
+      _position(new QSlider(Qt::Horizontal, _audioPage)), _note(new QLabel(this)),
       _export(new QToolButton(this)), _details(new QToolButton(this))
 {
     auto *layout = new QVBoxLayout(this);
@@ -190,8 +216,22 @@ PreviewPanel::PreviewPanel(QWidget *parent)
     _message->setWordWrap(true);
 
     auto *audioLayout = new QVBoxLayout(_audioPage);
-    audioLayout->addWidget(_video, 1);
-    _video->hide();
+    _mediaError = MediaBackendError();
+    if (_mediaError.isEmpty())
+    {
+        _video = new QVideoWidget(_audioPage);
+        _player = new QMediaPlayer(this);
+        _output = new QAudioOutput(this);
+        audioLayout->addWidget(_video, 1);
+        _video->hide();
+    }
+    else
+    {
+        spdlog::warn("sounds and videos cannot be played: {}", _mediaError.toStdString());
+        _audioInfo->setWordWrap(true); // the reason has the path of a library
+        _playButton->setEnabled(false);
+        _position->setEnabled(false);
+    }
     audioLayout->addWidget(_audioInfo, 0, Qt::AlignHCenter);
     audioLayout->addWidget(_position);
     audioLayout->addWidget(_playButton, 0, Qt::AlignHCenter);
@@ -226,33 +266,36 @@ PreviewPanel::PreviewPanel(QWidget *parent)
     _pages->addWidget(_fontPage);
     _pages->addWidget(_audioPage);
 
-    _player->setAudioOutput(_output);
-    _player->setVideoOutput(_video);
-    connect(_playButton, &QPushButton::clicked, this, [this] {
-        if (_player->playbackState() == QMediaPlayer::PlayingState)
-        {
-            _player->pause();
-        }
-        else
-        {
-            _player->play();
-        }
-    });
-    connect(_player, &QMediaPlayer::playbackStateChanged, this, [this](QMediaPlayer::PlaybackState state) {
-        _playButton->setText(state == QMediaPlayer::PlayingState ? tr("Pause") : tr("Play"));
-    });
-    connect(_player, &QMediaPlayer::durationChanged, this, [this](qint64 duration) { _position->setRange(0, static_cast<int>(duration)); });
-    connect(_player, &QMediaPlayer::positionChanged, this, [this](qint64 position) {
-        if (!_position->isSliderDown())
-        {
-            _position->setValue(static_cast<int>(position));
-        }
-        _audioInfo->setText(tr("%1 / %2").arg(FormatTime(position), FormatTime(_player->duration())));
-    });
-    connect(_position, &QSlider::sliderMoved, this, [this](int value) { _player->setPosition(value); });
-    connect(_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString &text) {
-        _audioInfo->setText(_video->isVisible() ? text : tr("Cannot play this sound: %1").arg(text));
-    });
+    if (_player != nullptr)
+    {
+        _player->setAudioOutput(_output);
+        _player->setVideoOutput(_video);
+        connect(_playButton, &QPushButton::clicked, this, [this] {
+            if (_player->playbackState() == QMediaPlayer::PlayingState)
+            {
+                _player->pause();
+            }
+            else
+            {
+                _player->play();
+            }
+        });
+        connect(_player, &QMediaPlayer::playbackStateChanged, this, [this](QMediaPlayer::PlaybackState state) {
+            _playButton->setText(state == QMediaPlayer::PlayingState ? tr("Pause") : tr("Play"));
+        });
+        connect(_player, &QMediaPlayer::durationChanged, this, [this](qint64 duration) { _position->setRange(0, static_cast<int>(duration)); });
+        connect(_player, &QMediaPlayer::positionChanged, this, [this](qint64 position) {
+            if (!_position->isSliderDown())
+            {
+                _position->setValue(static_cast<int>(position));
+            }
+            _audioInfo->setText(tr("%1 / %2").arg(FormatTime(position), FormatTime(_player->duration())));
+        });
+        connect(_position, &QSlider::sliderMoved, this, [this](int value) { _player->setPosition(value); });
+        connect(_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString &text) {
+            _audioInfo->setText(_video->isVisible() ? text : tr("Cannot play this sound: %1").arg(text));
+        });
+    }
     ShowMessage(tr("Select an entry to preview it"));
 }
 
@@ -441,6 +484,12 @@ void PreviewPanel::ShowMedia(const Core::PreviewResult &result)
 {
     StopMedia();
     const bool video = result.Kind == Core::PreviewKind::VIDEO;
+    if (_player == nullptr)
+    {
+        _audioInfo->setText(tr("Cannot play this sound: %1").arg(_mediaError));
+        _pages->setCurrentWidget(_audioPage);
+        return;
+    }
     _video->setVisible(video);
     _audioPage->layout()->setAlignment(video ? Qt::Alignment{} : Qt::AlignVCenter);
     if (result.MediaPath.empty())

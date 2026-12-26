@@ -37,7 +37,7 @@ Dragon UnPACKer++ is free software under the [Mozilla Public License 2.0](LICENS
 
 ## Supported formats
 
-157 formats are handled by the default driver (`driver/`). The list below is by family; the exact extensions are registered in each `driver/cpp/src/formats/*.cpp` (one file per format, listed in `driver/cpp/src/FormatList.inc`).
+156 formats are handled by the default driver (`driver/`). The list below is by family; the exact extensions are registered in each `driver/cpp/src/formats/*.cpp` (one file per format, listed in `driver/cpp/src/FormatList.inc`).
 
 | Family | Formats |
 |---|---|
@@ -81,9 +81,20 @@ Dragon UnPACKer++ has two parts: the **driver**, a shared library written in C++
 | `./make.sh e2e FILE...` | Extract real archives with the application and compare the MD5 of every file with the driver listing |
 | `./make.sh list FILE` / `extract FILE DIR` | Use the driver without the interface |
 | `./make.sh install -p /opt/dragonunpacker` | Install the application, the driver, the desktop file and the icons |
+| `./make.sh deb` | Make a Debian package under `dist/` |
+| `./make.sh appimage --download-runtime` | Make an AppImage under `dist/` (the option is needed only the first time) |
 | `./make.sh package` | Make a `tar.gz` under `dist/` |
 
 A plain `make` works too: it is a thin proxy to `make.sh` (extra arguments through `ARGS=`).
+
+### Linux packages
+
+`deb`, `appimage` and `package` use a production build of their own (`build/production/`): `-O3`, link time optimization, hardening, no symbols. Each package is started and must open an archive before it is written to `dist/`, next to its SHA-256.
+
+- The **Debian package** uses the libraries of the distribution, so it is for the release it was built on (built on Ubuntu 24.04, it installs on Ubuntu 24.04 and its derivatives): `sudo apt install ./dist/dragonunpacker_6.0.0-1_amd64.deb`. It needs `dpkg-dev`.
+- The **AppImage** brings Qt and the other libraries, for x86-64 distributions with a glibc at least as new as the one it was built with. The sounds and videos are played by the GStreamer of the system; without it everything else works. It needs `squashfs-tools`, `binutils`, `python3`, `curl`, `qt6-wayland` and `qt6-image-formats-plugins`.
+
+`ccache` and `mold` make the builds faster when they are installed.
 
 ### Building on Windows (MSVC)
 

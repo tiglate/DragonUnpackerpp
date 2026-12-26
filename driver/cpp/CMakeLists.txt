@@ -14,6 +14,12 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/Production.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/BuildSpeed.cmake)
+
+# where plugins/ and tools/ are written (make.sh gives the packages a directory of their own)
+set(DUP_OUTPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../build" CACHE PATH "Output directory of the driver and dudi7cli")
+
 find_package(ZLIB REQUIRED)
 
 file(GLOB FORMAT_SOURCES CONFIGURE_DEPENDS src/formats/*.cpp src/codecs/*.cpp)
@@ -25,6 +31,8 @@ add_library(drv_default MODULE
     ${FORMAT_SOURCES})
 target_include_directories(drv_default PRIVATE src ../contract)
 target_link_libraries(drv_default PRIVATE ZLIB::ZLIB)
+dup_precompile_headers(drv_default <algorithm> <array> <bit> <cmath> <cstdint> <cstdio> <cstring> <fstream> <map> <memory> <optional>
+    <set> <stdexcept> <string> <string_view> <vector>)
 if (MSVC)
     # sources are UTF-8; the driver never throws across the C ABI, so /EHsc is enough
     target_compile_options(drv_default PRIVATE /utf-8 /W3 /permissive- /EHsc /Zc:__cplusplus /MP)
@@ -45,8 +53,8 @@ set_target_properties(drv_default PROPERTIES
     OUTPUT_NAME drv_default
     PREFIX "${DRIVER_PREFIX}"
     SUFFIX "${DRIVER_SUFFIX}"
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../build/plugins"
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../build/plugins")
+    RUNTIME_OUTPUT_DIRECTORY "${DUP_OUTPUT_DIR}/plugins"
+    LIBRARY_OUTPUT_DIRECTORY "${DUP_OUTPUT_DIR}/plugins")
 
 # Command line test tool: lists a file through a driver with the MD5 of every entry (used by driver/tests; dlopen or LoadLibrary)
 add_executable(dudi7cli ../tools/dudi7cli.cpp)
@@ -58,4 +66,4 @@ if (MSVC)
 else ()
     target_compile_options(dudi7cli PRIVATE -Wall -Wextra)
 endif ()
-set_target_properties(dudi7cli PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/../../build/tools")
+set_target_properties(dudi7cli PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${DUP_OUTPUT_DIR}/tools")

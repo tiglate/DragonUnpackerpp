@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
     dudi7_driver_info di; memset(&di, 0, sizeof di);
     CHECK(DrvInfo(&di) == DUDI7_OK);
     CHECK(di.struct_size == sizeof di);
-    CHECK(di.format_count == 157 && di.name && !strcmp(di.name, "Default Driver"));
+    CHECK(di.format_count == 156 && di.name && !strcmp(di.name, "Default Driver"));
     dudi7_format_info fi; memset(&fi, 0, sizeof fi);
     CHECK(FmtInfo(0, &fi) == DUDI7_OK && fi.struct_size == sizeof fi);
     CHECK(fi.extensions && !strcmp(fi.extensions, "*.PAK"));
@@ -201,7 +201,6 @@ int main(int argc, char **argv) {
         { "test.wad", "DAWL", "\\", 3, { "XML\\30-00000001-00000000-00000000.xml", "Textures\\4\\4-00000002-00000000-00000000.tga", "99-00000003-00000000-00000000.063" }, { 0, 1, 2 } },
         { "test.dta", "DTA/CNT", "\\", 2, { "data\\hello.txt", "data\\data.bin" }, { 0, 1 } },
         { "test.cbf",  "CBF0", "\\", 3, { "hello.txt", "data.bin", "empty.dat" }, { 0, 1, 2 } },
-        { "crypt.cbf", "CBF1", "\\", 3, { "hello.txt", "data.bin", "empty.dat" }, { 0, 1, 2 } },
         { "test.xcr",  "XCR",  "\\", 3, { "hello.txt", "game\\data.bin", "empty.dat" }, { 0, 1, 2 } },
         { "test.sdt",  "SDT",  "", 3, { "hello.mp2", "data.mp2", "empty.mp2" }, { 0, 1, 2 } },
         { "test.gl",   "SCPAK", "", 3, { "HELLO", "DATA", "EMPTY" }, { 0, 1, 2 } },

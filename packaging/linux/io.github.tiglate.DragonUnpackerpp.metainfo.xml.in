@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.tiglate.DragonUnpackerpp</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MPL-2.0</project_license>
+  <name>Dragon UnPACKer++</name>
+  <summary>Browse, preview and extract the resources of game archives</summary>
+  <description>
+    <p>Dragon UnPACKer++ opens the archives that games keep their resources in, shows them as folders and files, previews images, sounds, texts and 3D models, and extracts them, converted to common formats when wanted.</p>
+    <p>It is the C++ and Qt 6 port of Dragon UnPACKer, created by Alexandre "Elbereth" Devilliers.</p>
+  </description>
+  <launchable type="desktop-id">dragonunpacker.desktop</launchable>
+  <developer id="io.github.tiglate"><name>Tiglate Pileser III</name></developer>
+  <url type="homepage">https://github.com/tiglate/DragonUnpackerpp</url>
+  <url type="bugtracker">https://github.com/tiglate/DragonUnpackerpp/issues</url>
+  <provides>
+    <binary>dragonunpacker</binary>
+  </provides>
+  <categories>
+    <category>Utility</category>
+    <category>Archiving</category>
+    <category>Graphics</category>
+  </categories>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="@PROJECT_VERSION@" date="@DUP_RELEASE_DATE@" />
+  </releases>
+</component>
