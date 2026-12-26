@@ -21,6 +21,7 @@ cli=$root/build/tools/dudi7cli
 python3 "$here/make_fixtures.py" "$out/fx"
 python3 "$here/fuzz.py" "$plugin" "$cli" "$out/fx" 40
 python3 "$here/verify_roms.py" "$plugin" "$cli" | tail -1
+python3 "$here/verify_dm2.py" "$plugin" "$cli" "$out/fx/sin-demo.dm2"
 python3 "$here/verify_requiem.py" "$plugin" "$cli" "$out/fx"
 python3 "$here/test_silver.py" "$plugin" "$cli"
 python3 "$here/test_silver_eng.py" "$plugin" "$cli"

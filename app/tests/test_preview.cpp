@@ -231,6 +231,7 @@ TEST_CASE("SiN and Quake II demos have the same reports within or outside an arc
     const auto driver = Dup::Dudi7::Driver::Load(Dup::Tests::PluginPath());
     for (const auto *name : {"sin-demo.dm2", "q2-demo.dm2"})
     {
+        const bool sin = std::string_view(name) == "sin-demo.dm2"; // its fixture has a frame more, and one that cannot be completed
         const auto path = Dup::Tests::Fixture(name);
         const auto demo = Dup::Tests::ReadFile(path);
         const auto bytes = std::as_bytes(std::span(demo.data(), demo.size()));
@@ -243,23 +244,40 @@ TEST_CASE("SiN and Quake II demos have the same reports within or outside an arc
         REQUIRE(json);
         CHECK(json->Find("status")->Text == "complete");
         CHECK(json->Find("map")->Text == "maps/test.bsp");
-        CHECK(json->Find("indexedFrames")->Number == 2);
+        CHECK(json->Find("indexedFrames")->Number == (sin ? 4 : 2));
         const auto &rows = json->Find("packets")->Items;
-        REQUIRE(rows.size() == 3);
+        REQUIRE(rows.size() == (sin ? 5U : 3U));
         CHECK(rows[2].Find("frame")->Number == 8);
         CHECK(rows[2].Find("deltaFrame")->Number == 7);
         const auto archive = driver->Open(path);
         CHECK(archive->GetFormatId() == "DM2");
         const auto standalone = archive->ExtractToMemory(0, 4096);
         CHECK(prepared.Text == std::string(reinterpret_cast<const char *>(standalone.data()), standalone.size()));
-        const auto source = archive->ExtractToMemory(1, 4096);
+        REQUIRE(archive->GetEntryCount() == (sin ? 5 : 2));
+        REQUIRE((json->Find("state") != nullptr) == sin);
+        if (sin)
+        {
+            CHECK(json->Find("state")->Find("frames")->Number == 3);
+            CHECK(json->Find("state")->Find("packetsNotFullyDecoded")->Number == 1);
+            const auto text = [&](std::int64_t entry) {
+                const auto data = archive->ExtractToMemory(entry, 65536);
+                return std::string(reinterpret_cast<const char *>(data.data()), data.size());
+            };
+            CHECK(text(1).find("\n8,1,100,-10,1,") != std::string::npos); // the player keeps the state of the frame before
+            CHECK(text(2).find("\n8,5,\"change\",\"models/gun.def\",81,-16,8,") != std::string::npos);
+            CHECK(text(2).find("\n9,5,\"remove\"") != std::string::npos);
+            const auto events = ParseJson(text(3));
+            REQUIRE(events);
+            CHECK(events->Find("events")->Items.size() == 7);
+        }
+        const auto source = archive->ExtractToMemory(archive->GetEntryCount() - 1, 4096);
         CHECK(std::ranges::equal(source, bytes));
 
         const auto truncated = PreviewWorker::Prepare(name, "SIN", bytes.first(bytes.size() - 2), static_cast<std::int64_t>(bytes.size()));
         const auto partial = ParseJson(truncated.Text);
         REQUIRE(partial);
         CHECK(partial->Find("status")->Text == "truncated packet length");
-        CHECK(partial->Find("indexedFrames")->Number == 2);
+        CHECK(partial->Find("indexedFrames")->Number == (sin ? 4 : 2));
     }
 }
 

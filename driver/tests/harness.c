@@ -190,7 +190,7 @@ int main(int argc, char **argv) {
           "source/test.assets", "source/test.assets.resS", "source/test.assets.resource" },
           { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 } },
         { "test.assets.resS", "UnityAssetsStream", "/", 2, { "objects/Texture2D/dxt5.dds", "source/test.assets.resS" }, { -1, -1 } },
-        { "sin-demo.dm2", "DM2", "/", 2, { "demo.json", "source/sin-demo.dm2" }, { -1, -1 } },
+        { "sin-demo.dm2", "DM2", "/", 5, { "demo.json", "player.csv", "entities.csv", "events.json", "source/sin-demo.dm2" }, { -1, -1, -1, -1, -1 } },
         { "q2-demo.dm2", "DM2", "/", 2, { "demo.json", "source/q2-demo.dm2" }, { -1, -1 } },
         { "sin-filter.flt", "MILESRIB", "/", 2, { "plugin.json", "source/sin-filter.flt" }, { -1, -1 } },
         { "module.dll", "PEMODULE", "/", 6, { "module.json", "sections/.rsrc", "resources/bitmap/7_1033.bmp", "resources/icon/1_1033.bin",

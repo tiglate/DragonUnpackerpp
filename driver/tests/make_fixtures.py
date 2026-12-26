@@ -18,11 +18,38 @@ def z(name, n):
     return name.encode().ljust(n, b"\0")
 
 
+def sin_demo_frames(startup):
+    """Three frames of a SiN demo: a player and two entities that appear, change and go away, and one of each event"""
+    config = lambda key, text: struct.pack("<BH", 14, key) + text + b"\0"
+    startup += config(34, b"models/guard.def") + config(35, b"models/gun.def") + config(673, b"guard/step.wav") + b"\x07"
+    # a baseline: entity 5, model 2, at (80, -16, 8)
+    startup += b"\x0f" + bytes([0x83, 0x0a, 5, 2]) + struct.pack("<hhh", 640, -128, 64)
+    startup += b"\x18" + struct.pack("<hI", 3, 0x12003) + b"string \"Go\"\0" + bytes([255, 0, 0, 255]) + b"screen\0"
+    startup += b"\x19" + struct.pack("<hBfh", 9, 0x41, 1.5, -2)
+    empty = b"\x16\0\0" + b"\x17\xff\xff" + b"\x13"
+    player = b"\x12" + struct.pack("<HB3h3hBBhH", 0x2f | 0x1000 | 0x2000, 1, 800, -80, 8, 16, 0, -16, 0x84, 1, 800, 0)[:-2]
+    player += struct.pack("<3h", 0, 0x4000, 0) + b"\x21" + struct.pack("<Ihh", 0x80000001, 100, -5)
+    first = b"\x15" + struct.pack("<iiBBB", 7, -1, 0, 1, 0xff) + player + empty
+    first += bytes([0x80, 0x08, 5, 3])                       # entity 5 from its baseline, with another model
+    first += bytes([0x90, 0x80, 0x82, 0x10, 6, 9, 9, 3]) + struct.pack("<hHbbb", 5, 0x8000, 0, 64, -64) + b"\0\0"
+    events = b"\x0b\x02hi\0" + b"\x0a" + struct.pack("<BHBH3h", 0x0d, 1, 63, 5 << 3 | 2, 8, 16, 24)
+    events += b"\x03\x0f" + struct.pack("<3h", 8, 16, 24)      # an effect with a position only
+    events += b"\x05" + struct.pack("<hhh", 1, 4, 2)
+    # nothing for the player but the high byte of the flags, that is always sent when bit 7 of the flags is set
+    second = b"\x06lo demo\0\x15" + struct.pack("<iiBB", 8, 7, 0, 0) + b"\x12\0\0\x01\0\0\0\0" + empty + bytes([0x01, 5]) + struct.pack("<h", 648) + b"\0\0" + events
+    third = b"\x15" + struct.pack("<iiBB", 9, 8, 0, 0) + b"\x12\0\0\x01\0\0\0\0" + empty + bytes([0x40, 5]) + b"\0\0"
+    lost = b"\x15" + struct.pack("<iiBB", 30, 14, 0, 0) + b"\x12"      # completes a frame that is not there
+    packets = (startup, first, second, third, lost)
+    return b"".join(struct.pack("<I", len(p)) + p for p in packets) + b"\xff" * 4
+
+
 def dm2_demo(sin):
     protocol = 4 if sin else 34
     server, config, frame, player = (13, 14, 21, 18) if sin else (12, 13, 20, 17)
     startup = struct.pack("<BIIB", server, protocol, 0x10005, 1) + b"base\0\0\0Test Level\0"
     startup += struct.pack("<BH", config, 33) + b"maps/test.bsp\0"
+    if sin:
+        return sin_demo_frames(startup)
     first = struct.pack("<BiiBBB", frame, 7, -1, 0, 0, player)
     prefix = b"\x06lo demo\0" if sin else b"\x04demo layout\0"
     second = prefix + struct.pack("<BiiBBBB", frame, 8, 7, 0, 1, 0xff, player)

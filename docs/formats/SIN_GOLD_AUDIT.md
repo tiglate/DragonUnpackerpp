@@ -153,8 +153,9 @@ imported in Blender.
 
 ## Still open
 
-- DM2: packets, startup strings and frame headers are read; entity and player
-  state updates are not decoded.
+- DM2: the six demos are decoded completely (player, entities, events), see
+  [`SIN_DM2.md`](SIN_DM2.md); a few fields have no known meaning, and the
+  temporary effects are written as a number, a position and raw bytes.
 - SiN model tags and attachments are not exported.
 - DEF, script and menu files are shown as text; their references are not
   validated. Only the first frame of GIF files is verified.

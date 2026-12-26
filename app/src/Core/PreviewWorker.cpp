@@ -15,6 +15,7 @@
 #include "Core/SinSprite.h"
 #include "codecs/LegacyScriptText.h"
 #include "codecs/Dm2Demo.h"
+#include "codecs/Dm2State.h"
 #include "codecs/MilesPlugin.h"
 
 #include "Core/DdsDecoder.h"
@@ -651,7 +652,9 @@ auto PreviewWorker::Prepare(const std::string &fileName, const std::string &form
     }
     else if (extension == "dm2" && entrySize >= 0)
     {
-        if (auto report = Dud::DescribeDm2(bytes, static_cast<std::uint64_t>(entrySize)))
+        const auto size = static_cast<std::uint64_t>(entrySize);
+        const auto state = Dud::ProbeDm2(bytes, size) == 4 ? Dud::DecodeSinDemo(bytes).Summary : std::string();
+        if (auto report = Dud::DescribeDm2(bytes, size, state))
         {
             result.Kind = PreviewKind::TEXT;
             result.Text = std::move(*report);
